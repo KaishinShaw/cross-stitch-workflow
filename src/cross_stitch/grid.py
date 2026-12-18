@@ -1,0 +1,140 @@
+"""Cell masks use TL=1, TR=2, BL=4, BR=8. Edit positions are half-grid integers."""
+
+import json
+from collections import Counter
+from math import dist
+
+from .colors import lab
+
+
+def validate(edits, w, h, catalog):
+    if (
+        not isinstance(edits, dict)
+        or edits.get("version") != 1
+        or edits.get("size") != [w, h]
+    ):
+        raise ValueError(f"Expected edit version 1 and size [{w},{h}]")
+    shapes = {"protect": 4, "halves": 4, "lines": 5, "knots": 3}
+    extra = edits.keys() - shapes.keys() - {"version", "size", "strands"}
+    if extra:
+        raise ValueError(f"Unexpected edits {extra}")
+    for key, n in shapes.items():
+        rows = edits.get(key, [])
+        if not isinstance(rows, list):
+            raise ValueError(f"Expected array for {key}")
+        for row in rows:
+            error = f"Invalid {key} at {row}"
+            if not isinstance(row, list) or len(row) != n:
+                raise ValueError(error)
+            coords = row[: 4 if key in ("protect", "lines") else 2]
+            if any(
+                type(v) != int or not 0 <= v <= limit
+                for v, limit in zip(coords, [2 * w, 2 * h] * 2)
+            ):
+                raise ValueError(error)
+            x, y = row[:2]
+            if key == "protect":
+                if x >= row[2] or y >= row[3]:
+                    raise ValueError(error)
+                continue
+            if not isinstance(row[-1], str) or row[-1] not in catalog:
+                raise ValueError(error)
+            if key == "halves" and (
+                x % 2 or y % 2 or x == 2 * w or y == 2 * h or row[2] not in ("/", "\\")
+            ):
+                raise ValueError(error)
+            if key == "lines" and row[:2] == row[2:4]:
+                raise ValueError(error)
+    rules = edits.get("strands", {})
+    if not isinstance(rules, dict):
+        raise ValueError("Expected strands object")
+    for code, overrides in rules.items():
+        if code not in catalog or not isinstance(overrides, dict):
+            raise ValueError(f"Invalid strand entry {code}")
+        for kind, count in overrides.items():
+            if (
+                kind not in ("normal", "half", "back", "knot")
+                or type(count) != int
+                or not 1 <= count <= 6
+            ):
+                raise ValueError(f"Invalid strands {code} {kind}")
+
+
+def masks(cell):
+    result = {}
+    for bit, c in zip((1, 2, 4, 8), cell):
+        if c:
+            result[c] = result.get(c, 0) | bit
+    return result
+
+
+def simplify(cell, catalog):
+    counts = Counter(cell)
+    if None in counts or len(counts) < 2:
+        return cell
+    main, n = counts.most_common(1)[0]
+    # Keep the silhouette and sharp changes in lightness.
+    if n >= 2 and all(dist(lab(catalog[c]), lab(catalog[main])) <= 24 for c in counts):
+        return [main] * 4
+    return cell
+
+
+def pattern(a, w, h, grid, catalog):
+    step = 2 if a.fractionals else 1
+    width, height = w // step, h // step
+    edits = (
+        json.loads(a.edits.read_text(encoding="utf-8"))
+        if a.edits
+        else dict(version=1, size=[width, height])
+    )
+    validate(edits, width, height, catalog)
+    selected = {}
+    for x, y, d, c in edits.get("halves", []):
+        if (x, y) in selected:
+            raise ValueError(f"Duplicate half at {(x, y)}")
+        selected[x, y] = (d, c)
+    rows = []
+    for j in range(height):
+        for i in range(width):
+            x, y = 2 * i, 2 * j
+            k = j * step * w + i * step
+            cell = (
+                [grid[k], grid[k + 1], grid[k + w], grid[k + w + 1]]
+                if step == 2
+                else [grid[k]] * 4
+            )
+            protected = any(
+                x < r and y < b and x + 2 > l and y + 2 > t
+                for l, t, r, b in edits.get("protect", [])
+            )
+            if a.simplify and not protected:
+                cell = simplify(cell, catalog)
+            parts = masks(cell)
+            if (x, y) in selected:
+                d, c = selected[x, y]
+                if protected or set(parts) != {c}:
+                    raise ValueError(
+                        f"Half conflicts with protected, mixed or empty cell at {(x, y)}"
+                    )
+                parts[c] = 6 if d == "/" else 9
+            rows.extend([i, j, mask, c] for c, mask in parts.items())
+    lines, knots = edits.get("lines", []), edits.get("knots", [])
+    palette = list(dict.fromkeys(a[-1] for seq in (rows, lines, knots) for a in seq))
+    rules = edits.get("strands", {})
+    if rules.keys() - set(palette):
+        raise ValueError("Strand rules refer to missing floss")
+    notes = ["CSW/1"] + [
+        f"{code} {kind}={n}" for code, rule in rules.items() for kind, n in rule.items()
+    ]
+    return dict(
+        width=width,
+        height=height,
+        ct=a.ct,
+        title=a.title,
+        palette=palette,
+        stitches=rows,
+        lines=lines,
+        knots=knots,
+        strands=rules,
+        instructions="\n".join(notes),
+    )
