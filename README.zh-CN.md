@@ -20,7 +20,7 @@ docker/check
 
 ```sh
 docker build -t csw-test:26.04 - < docker/Dockerfile
-git archive HEAD | docker run --rm -i csw-test:26.04 sh -ec 'tar xf - && docker/check'
+docker/verify
 ```
 
 容器在 /packages.tsv 中记录实际安装的软件包版本。Ubuntu 镜像会更新安全补丁，因此以输出行为一致作为复现标准。

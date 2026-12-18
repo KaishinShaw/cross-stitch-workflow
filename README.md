@@ -20,7 +20,7 @@ The first build fetches and verifies the pinned upstream archive. Open the resul
 
 ```sh
 docker build -t csw-test:26.04 - < docker/Dockerfile
-git archive HEAD | docker run --rm -i csw-test:26.04 sh -ec 'tar xf - && docker/check'
+docker/verify
 ```
 
 The container records installed package versions in /packages.tsv. The Ubuntu package mirror can deliver newer security updates. The build is intended to reproduce behavior, not binary hashes.

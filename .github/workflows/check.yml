@@ -11,4 +11,4 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build -t csw-test:26.04 - < docker/Dockerfile
-      - run: git archive HEAD | docker run --rm -i csw-test:26.04 sh -ec 'tar xf - && docker/check'
+      - run: docker/verify

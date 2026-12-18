@@ -1,0 +1,14 @@
+#!/bin/sh
+# Feed only the committed tree and a verified dependency into a clean container.
+set -eu
+archive=$(mktemp)
+trap 'rm -f "$archive"' EXIT
+pin=8f129c0830255cf840b8fc0a5f53e597f5c6a90b
+curl -fsSL --retry 3 "https://codeload.github.com/KDE/kxstitch/tar.gz/$pin" -o "$archive"
+echo "c753a6c226d4b5d7aeb4ff61f052e73026bc044a96466aab25c5b211c790d056  $archive" | sha256sum -c -
+git archive HEAD | docker run --rm -i --network=none -v "$archive:/kx.tar.gz:ro" csw-test:26.04 sh -ec '
+  tar xf -
+  mkdir /upstream
+  tar -xzf /kx.tar.gz -C /upstream --strip-components=1
+  docker/check -DFETCHCONTENT_SOURCE_DIR_KXS=/upstream
+'

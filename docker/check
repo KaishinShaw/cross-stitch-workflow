@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "$@"
 cmake --build build --parallel "${JOBS:-3}"
 ctest --test-dir build -V
 ./cross-stitch create examples/tiny.ppm --exact-palette --output build/diamond.kxs
