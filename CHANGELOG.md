@@ -1,3 +1,23 @@
+# Cross Stitch Workflow 0.2.1
+
+Linux x86-64 · Source release · [English guide](docs/en/guide.md) · [中文教程](docs/zh-CN/guide.md)
+
+## English
+
+* An incomplete PDF stops the whole export. Failed PNG preparation preserves existing files. Successful CLI writes still replace the requested destination. Each demo now prints its own new directory.
+* Match DMC IDs and RGB against the pinned chart. Stop on contradictory strand notes, duplicate JSON keys, ambiguous blends and unsupported OXS representations. GUI overrides preserve personal notes.
+* Apply the alpha threshold before and after resizing. Reject high-depth PNG and TIFF inputs requiring conversion, empty cleanup results and manual half replacements over originally mixed cells.
+* Look up same-thread overlaps in the appended backstitch table. The original charts keep their page numbers. The margin bars mark shared cells.
+* Verify an extracted release without Git metadata using the same container as CI. Checkout runs on Node 24. Tests cover digital rendering and interchange with KXStitch 3.0.0 and Embroiderly 0.8.0. Physical printing and sample stitching remain unverified.
+
+## 中文
+
+* PDF 写入失败时取消整批交付。PNG 预处理失败时保留原文件。CLI 成功时仍按指定路径写入。每次运行示例都会新建目录并打印路径。
+* 核对 DMC 色号和 RGB。遇到股数说明矛盾、JSON 重复字段、混线及不支持的 OXS 写法时明确报错。采用编辑器股数时保留手写备注。
+* 缩放前后检查透明度。需要转换的 16 位 PNG 和 TIFF、清理后的空图、在原始混色格指定半针均会停止。
+* 同色回针重合时追加起终点明细，保留原图页码。页边短条标出重复区域。
+* 解压发行包后可直接运行容器验证，无需 Git 元数据。检出步骤使用 Node 24。数字验收覆盖图纸、KXStitch 3.0.0 与 Embroiderly 0.8.0。尚未进行实物试印或试绣。
+
 # Cross Stitch Workflow 0.2.0
 
 Linux x86-64 · Source release · [English guide](docs/en/guide.md) · [中文教程](docs/zh-CN/guide.md)

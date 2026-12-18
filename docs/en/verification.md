@@ -15,7 +15,7 @@ docker build -t csw-test:26.04 - < docker/Dockerfile
 docker/verify
 ```
 
-The final command verifies the source archive hash on the host, pipes the committed tree to a clean Ubuntu 26.04 container and disables container networking. Record installed dependencies with `docker run --rm csw-test:26.04 cat /packages.tsv`. A build needs a C++20 compiler, CMake 3.24+, Qt 6, KF6 and Magick++. Dependencies for the reference build are in the Dockerfile. The test driver uses system Python, Pillow, PyQt6, Little CMS 2 and Poppler. CTest launches unittest, including the Qt Test reader in another process.
+The final command verifies the source archive hash on the host, sends the listed source files to a clean Ubuntu 26.04 container and disables container networking. Record installed dependencies with `docker run --rm csw-test:26.04 cat /packages.tsv`. A build needs a C++20 compiler, CMake 3.24+, Qt 6, KF6 and Magick++. Dependencies for the reference build are in the Dockerfile. The test driver uses system Python, Pillow, PyQt6, Little CMS 2 and Poppler. CTest launches unittest, including the Qt Test reader in another process.
 
 ## Interchange profile
 
@@ -50,3 +50,10 @@ The initial Linux checks used the original KXStitch 3.0.0 executable with an iso
 The default profile follows the tested Embroiderly 0.8.0 representation. Use UTF-8 without a DTD, individual DMC threads, integer or .5 grid coordinates and dimensions up to 65535 per axis. Blends, missing DMC prefixes and character references in numerical attributes are unsupported. Normal text escaping in titles and notes is fine. Unsupported representations are reported separately from differences in decoded stitches. Check actual reader behavior by round-tripping the files.
 
 In the edited diamond, replace the first full-stitch palindex="2" with `palindex="&#50;"`. Expect an unsupported representation diagnostic. Removing a normal stitch instead should identify a missing stitch. Also check a blend with `[+]` in the name.
+
+## 0.2.1 acceptance
+
+1. Run `docker/verify` against committed HEAD. It checks the tracked file list against `docker/source-files`. Verify SHA-256 of the downloaded archive, extract it outside a Git checkout and repeat in the clean source tree. To reuse a local copy of the pinned upstream archive, set `CSW_KXS_ARCHIVE` to its absolute path. Its digest is still verified.
+2. Exercise file limits in a Linux child process, preserving previous PNG data and withholding incomplete PDF sets. Repeat the sample workflow without changing earlier masters. Check alpha at both sampling stages, empty cleanup, high-depth images, original half-stitch cells and duplicate edit keys.
+3. Repeat the stock editor and interchange checks above. Keep negative cases for corrupt and conflicting metadata. Compare overlap endpoints, chart references, colors and strand counts. Revalidate independent work locally, outside the repository.
+4. Check the Node 24 checkout job annotations. Tag only after digital acceptance and verify the published downloads against the local digests.

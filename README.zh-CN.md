@@ -1,6 +1,6 @@
 # Cross Stitch Workflow
 
-[English](README.md) · Linux x86-64 · v0.2.0
+[English](README.md) · Linux x86-64 · v0.2.1
 
 [完整使用教程](docs/zh-CN/guide.md) · [格式与验收](docs/zh-CN/verification.md) · [公开图样生成器](examples/poppies.py)
 
@@ -30,3 +30,5 @@ docker/verify
 容器在 /packages.tsv 中记录实际安装的软件包版本。Ubuntu 镜像会更新安全补丁，因此以输出行为一致作为复现标准。
 
 [贡献指南](CONTRIBUTING.zh-CN.md) · [外部依赖](THIRD_PARTY.md) · [代码许可](LICENSE) · [样例许可](LICENSES/CC0-1.0.txt)
+
+上述容器命令也适用于解压后的正式源码包，无需 .git 目录。在 Git 仓库里它验证 HEAD。在解压目录里它只传递 `docker/source-files` 的清单内容。保存已验证的上游源码归档和容器镜像后，可用 `CSW_KXS_ARCHIVE` 指向该归档离线复验。

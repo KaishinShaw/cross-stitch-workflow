@@ -1,6 +1,6 @@
 [project]
 name = "cross-stitch-workflow"
-version = "0.2.0"
+version = "0.2.1"
 requires-python = ">=3.11"
 dependencies = ["Pillow>=10", "PyQt6>=6.6"]
 license = "GPL-2.0-or-later"

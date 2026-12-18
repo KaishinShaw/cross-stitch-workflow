@@ -1,6 +1,6 @@
 # Cross Stitch Workflow
 
-[简体中文](README.zh-CN.md) · Linux x86-64 · v0.2.0
+[简体中文](README.zh-CN.md) · Linux x86-64 · v0.2.1
 
 [Complete guide](docs/en/guide.md) · [Formats and tests](docs/en/verification.md) · [Example generator](examples/poppies.py)
 
@@ -30,3 +30,5 @@ docker/verify
 The container records installed package versions in /packages.tsv. The Ubuntu package mirror can deliver newer security updates. The build is intended to reproduce behavior, not binary hashes.
 
 [Contribute](CONTRIBUTING.md) · [Dependencies](THIRD_PARTY.md) · [GPL-2.0-or-later](LICENSE) · [CC0 examples](LICENSES/CC0-1.0.txt)
+
+The same container commands work in an extracted source release without Git metadata. In a checkout they verify HEAD. In an extracted directory only the files in `docker/source-files` are included. With a cached image and upstream tarball, point `CSW_KXS_ARCHIVE` to the tarball to rerun the checks offline.

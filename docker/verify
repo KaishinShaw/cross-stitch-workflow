@@ -1,14 +1,32 @@
 #!/bin/sh
-# Feed only the committed tree and a verified dependency into a clean container.
+# Ship only listed project files and a verified dependency to the offline build.
 set -eu
-archive=$(mktemp)
-trap 'rm -f "$archive"' EXIT
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+src=$PWD
+if [ -e .git ]; then
+    # Ignore worktree edits. Test the same files as a fresh release extraction.
+    git archive --format=tar --output="$tmp/committed.tar" HEAD
+    mkdir "$tmp/source"
+    tar -xf "$tmp/committed.tar" -C "$tmp/source"
+    src=$tmp/source
+    git ls-tree -r --name-only HEAD | LC_ALL=C sort > "$tmp/tracked"
+    diff -u "$src/docker/source-files" "$tmp/tracked"
+fi
+tar -C "$src" --no-recursion --verbatim-files-from -cf "$tmp/project.tar" -T "$src/docker/source-files"
+
+archive=$tmp/kx.tar.gz
 pin=8f129c0830255cf840b8fc0a5f53e597f5c6a90b
-curl -fsSL --retry 3 "https://codeload.github.com/KDE/kxstitch/tar.gz/$pin" -o "$archive"
+if [ -n "${CSW_KXS_ARCHIVE:-}" ]; then
+    cp "$CSW_KXS_ARCHIVE" "$archive"
+else
+    curl -fsSL --retry 3 "https://codeload.github.com/KDE/kxstitch/tar.gz/$pin" -o "$archive"
+fi
 echo "c753a6c226d4b5d7aeb4ff61f052e73026bc044a96466aab25c5b211c790d056  $archive" | sha256sum -c -
-git archive HEAD | docker run --rm -i --network=none -v "$archive:/kx.tar.gz:ro" csw-test:26.04 sh -ec '
+docker run --rm -i --network=none -v "$archive:/kx.tar.gz:ro" csw-test:26.04 sh -ec '
   tar xf -
   mkdir /upstream
   tar -xzf /kx.tar.gz -C /upstream --strip-components=1
   docker/check -DFETCHCONTENT_SOURCE_DIR_KXS=/upstream
-'
+' < "$tmp/project.tar"

@@ -9,3 +9,5 @@
 Use GPL-2.0-or-later for code and CC0 for original example artwork. Cite upstream sources.
 
 For native edits, add a small round trip with the test-only stock editor. For OXS, use literal XML and a counterexample that should fail. For print changes, assert both numeric page metadata and the rendered content at known positions. Keep single-strand totals independent of layer and overlap counts. Follow the [release checks](docs/en/verification.md) before tagging.
+
+When adding or removing files, review the staged paths for privacy first. Refresh the source manifest with `git ls-files | LC_ALL=C sort > docker/source-files` after staging the intended paths. Include the manifest in the same commit.

@@ -15,7 +15,7 @@ docker build -t csw-test:26.04 - < docker/Dockerfile
 docker/verify
 ```
 
-最后一条命令在宿主机校验上游归档，将已提交的项目文件传入全新的 Ubuntu 26.04 容器，并禁用容器网络。通过 `docker run --rm csw-test:26.04 cat /packages.tsv` 获取依赖版本。构建需要 C++20 编译器、CMake 3.24 或更高版本、Qt 6、KF6 和 Magick++。Dockerfile 提供参考包名。测试驱动使用系统 Python、Pillow、PyQt6、Little CMS 2 和 Poppler。CTest 运行 unittest，并用另一进程执行 Qt Test 读取器。
+最后一条命令在宿主机校验上游归档，将清单内的项目文件传入全新的 Ubuntu 26.04 容器，并禁用容器网络。通过 `docker run --rm csw-test:26.04 cat /packages.tsv` 获取依赖版本。构建需要 C++20 编译器、CMake 3.24 或更高版本、Qt 6、KF6 和 Magick++。Dockerfile 提供参考包名。测试驱动使用系统 Python、Pillow、PyQt6、Little CMS 2 和 Poppler。CTest 运行 unittest，并用另一进程执行 Qt Test 读取器。
 
 ## 文件交换约定
 
@@ -50,3 +50,10 @@ python3 examples/masks.py
 默认按 Embroiderly 0.8.0 的交换写法核对。采用 UTF-8、无 DTD、单色 DMC 编号、十进制整格或 .5 半格坐标，宽高各不超过 65535。混线、缺少 DMC 品牌及数值字段中的字符引用按未支持的表示处理。标题、说明可正常转义。比较器会分别报告未支持的写法和已解码后的针位差异。实际兼容性还须通过真实应用往返确认。
 
 用菱形样例做反例检查。把全针表的第一个 palindex="2" 换成 `palindex="&#50;"`，程序应在打开前指出写法不受支持。使用普通写法少一针时，应报告缺失针位。用线名中含 `[+]` 的混线表重复检查。
+
+## 0.2.1 验收
+
+1. 在仓库内运行 `docker/verify`，确认仅使用 HEAD，且 `docker/source-files` 与提交内文件名一致。在不含 .git 的目录解开下载的发行包，校验发行包 SHA-256 后重复验证。不要加入与构建无关的文件。预先备好固定上游的归档时，可设置 `CSW_KXS_ARCHIVE` 为其绝对路径，脚本仍会核对哈希。
+2. 在 Linux 子进程限制单文件写入大小，分别检查 PDF、PNG 失败处理。重复运行示例，核对旧母版保持原样。检查缩放前后的透明边缘、清理后空图、16 位灰度和彩色输入、半针替换和精修 JSON 重复键。
+3. 用原版 KXStitch 和上方的交换步骤复核。保留损坏或冲突元数据的淘汰用例。核对同色回针重合处的全图起终点、分图页码、线号及股数。对每次发行，在本机重新验证独立作品，任何私人材料均留在仓库之外。
+4. 在 GitHub Actions 的 Node 24 检出任务中检查运行注解。全部数字验收通过后再打标签。重新下载发布附件并核验校验和。
