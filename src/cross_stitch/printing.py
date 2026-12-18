@@ -17,8 +17,9 @@ from PyQt6.QtGui import (
     QPen,
 )
 
+from .layers import panel, stitch_name
 from .oxs import CORNERS
-from .thread import KINDS
+from .thread import KINDS, which
 
 MID = Qt.AlignmentFlag.AlignCenter
 LEFT = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
@@ -82,6 +83,20 @@ class Chart:
         if bw:
             self.image = self.image.convertToFormat(QImage.Format.Format_Grayscale8)
         self.xs, self.ys = plan
+        self.plies = {c["code"]: c["strands"] for c in mat["colors"]}
+        self.panels = {}
+        self.layers = []
+        self.ranges = {}
+        for row, ys in enumerate(self.ys):
+            for col, xs in enumerate(self.xs):
+                sheet = panel(d, xs, ys)
+                self.panels[col, row] = sheet
+                first = len(self.layers) + 1
+                self.layers.extend(
+                    (col, row, kind, code) for kind, code in sheet.sheets()
+                )
+                if first <= len(self.layers):
+                    self.ranges[col, row] = (first, len(self.layers))
         self.line_ids = list(dict.fromkeys(r[-1] for r in d["lines"]))
         if len(self.line_ids) > len(LINES):
             raise ValueError("Too many backstitch colors to distinguish on paper")
@@ -114,7 +129,7 @@ class Chart:
         if self.p.fontMetrics().horizontalAdvance(str(s)) > w:
             font.setPixelSize(
                 max(
-                    16,
+                    9,
                     math.floor(
                         size * w / self.p.fontMetrics().horizontalAdvance(str(s))
                     ),
@@ -288,7 +303,10 @@ class Chart:
                 else "-"
                 for k in KINDS
             ]
-            entries += [f"{row['meters']:.2f}", row["skeins"]]
+            entries += [
+                "<0.01" if 0 < row["meters"] < 0.01 else f"{row['meters']:.2f}",
+                row["skeins"],
+            ]
             for n, (x, label) in enumerate(zip(xs[1:], entries)):
                 self.label(x - 87, y, 174, 110, label, 30, self.ink, n == 0, MID)
         self.line(130, 1870, 1970, 1870, self.rule, 2)
@@ -320,23 +338,132 @@ class Chart:
         )
         for j, line in enumerate(rows):
             self.label(130, 1990 + j * 92, 1840, 78, line, 32, self.ink)
+        if self.layers:
+            self.label(
+                130,
+                2448,
+                1840,
+                74,
+                self.t(
+                    "See Layers for unobstructed base stitches and E references. Light lines are darkened for contrast.",
+                    "分层附件列出无遮挡底针及 E 编号明细。浅色回针已加深，实绣按线号。",
+                ),
+                29,
+                self.accent,
+                True,
+            )
         for j, c in enumerate(self.line_ids):
             x = 140 + j * 364
-            col = "#141414" if self.bw else self.pal[c]["hex"]
+            col = self.back_ink(c)
             self.line(x, 2570, x + 140, 2570, col, 6, LINES[j])
             self.label(x + 155, 2535, 180, 70, c, 32, self.ink, True)
 
-    def tile(self, col, row, o):
+    def back_ink(self, c):
+        if self.bw:
+            return "#111111"
+        color = QColor(self.pal[c]["hex"])
+        # Darken light guides on white paper, not the floss swatch or simulation.
+        while max(color.red(), color.green(), color.blue()) > 110:
+            color = color.darker(125)
+        return color.name()
+
+    def count_label(self, c, kind):
+        count = self.plies[c][kind]
+        return self.t(f"{count} strand" + ("s" if count != 1 else ""), f"{count} 股")
+
+    def detail_page(self, n, col, row, records):
+        self.page(n, self.t("STITCH DETAILS", "特殊针法"))
+        tile = self.tile_id(col, row)
+        self.label(
+            130,
+            222,
+            1840,
+            98,
+            self.t(
+                f"{tile}  /  Work each entry separately",
+                f"{tile}  /  逐条绣制，不合并同色针",
+            ),
+            48,
+            bold=True,
+        )
+        self.label(
+            130,
+            337,
+            1840,
+            60,
+            self.t(
+                "Cell numbers start at 1. TL / TR / BL / BR identify the four corners in reading order.",
+                "格号从 1 开始。每行对应一针，角位相对格心。按主图中的 E 编号定位。",
+            ),
+            30,
+            self.muted,
+        )
+        heads = self.t(
+            ["Ref", "Column", "Row", "Thread", "Stitch and corners", "Strands"],
+            ["索引", "列", "行", "线号", "针法与角位", "股数"],
+        )
+        self.fill(130, 440, 1840, 90, self.ink)
+        for j, values in enumerate(
+            [heads]
+            + [
+                [
+                    self.panels[col, row].marks[x, y],
+                    x + 1,
+                    y + 1,
+                    "DMC " + c,
+                    stitch_name(m, self.zh),
+                    self.count_label(c, which(m)),
+                ]
+                for x, y, m, c in records
+            ]
+        ):
+            y = 440 + j * 101
+            if j % 2:
+                self.fill(130, y, 1840, 90, self.light)
+            for x, width, value in zip(
+                [165, 380, 605, 790, 1120, 1690], [195, 195, 160, 300, 540, 250], values
+            ):
+                self.label(
+                    x,
+                    y,
+                    width,
+                    90,
+                    value,
+                    32,
+                    "#ffffff" if j == 0 else self.ink,
+                    j == 0,
+                )
+
+    def tile_id(self, col, row):
+        letters = ""
+        index = row + 1
+        while index:
+            index, i = divmod(index - 1, 26)
+            letters = chr(65 + i) + letters
+        return f"{letters}{col + 1}"
+
+    def tile(self, col, row, o, n, layer="main", code=None):
+        sheet = self.panels[col, row]
         x0, x1 = self.xs[col]
         y0, y1 = self.ys[row]
-        n = 2 + self.key_pages + row * len(self.xs) + col
-        self.page(n, self.t("CHART", "分图"))
+        if layer == "details":
+            self.detail_page(n, col, row, code)
+            return
+        title = {
+            "main": self.t("CHART", "分图"),
+            "base": self.t("BASE", "底针"),
+            "back": self.t("BACKSTITCH", "回针"),
+            "knot": self.t("KNOT", "法式结"),
+        }[layer]
+        if code:
+            title += f"    DMC {code}  /  {self.count_label(code, layer)}"
+        self.page(n, title)
         self.label(
             130,
             211,
             660,
             76,
-            f"{chr(65 + row % 26)}{col + 1}   /   {len(self.xs)} × {len(self.ys)}",
+            f"{self.tile_id(col, row)}   /   {len(self.xs)} × {len(self.ys)}",
             44,
             self.ink,
             True,
@@ -354,7 +481,7 @@ class Chart:
             self.fill(0, 0, w, 40 * o, "#e2e2e2")
         if col:
             self.fill(0, 0, 40 * o, h, "#e2e2e2")
-        cells = [r for r in self.d["stitches"] if x0 <= r[0] < x1 and y0 <= r[1] < y1]
+        cells = sheet.cells if layer in ("base", "main") else ()
         for x, y, m, c in cells:
             posx, posy = 40 * (x - x0), 40 * (y - y0)
             color = QColor(self.pal[c]["hex"])
@@ -414,45 +541,102 @@ class Chart:
                         Qt.PenStyle.DashLine,
                     )
         p.setClipRect(QRectF(-10, -10, w + 20, h + 20))
-        for x, y, u, v, c in self.d["lines"]:
-            color = "#111111" if self.bw else self.pal[c]["hex"]
-            coords = (
-                (x - 2 * x0) * 20,
-                (y - 2 * y0) * 20,
-                (u - 2 * x0) * 20,
-                (v - 2 * y0) * 20,
-            )
-            self.line(*coords, "#ffffff", 7)
-            self.line(*coords, color, 4, LINES[self.line_ids.index(c)])
-        for x, y, c in self.d["knots"]:
-            u, v = (x - 2 * x0) * 20, (y - 2 * y0) * 20
-            p.setPen(QPen(QColor("#111111"), 2.5))
-            p.setBrush(QColor("#ffffff" if self.bw else self.pal[c]["hex"]))
-            p.drawEllipse(QPointF(u, v), 16, 16)
-            self.glyph(
-                c,
-                u,
-                v,
-                22,
-                "#181818"
-                if self.bw or QColor(self.pal[c]["hex"]).lightnessF() > 0.48
-                else "#ffffff",
-            )
+        ends = set()
+        if layer in ("main", "back"):
+            for x, y, u, v, c in sheet.lines:
+                if code and c != code:
+                    continue
+                a, b = (x - 2 * x0) * 20, (y - 2 * y0) * 20
+                i, j = (u - 2 * x0) * 20, (v - 2 * y0) * 20
+                style = SOLID if layer == "back" else LINES[self.line_ids.index(c)]
+                self.line(a, b, i, j, "#ffffff", 7)
+                self.line(a, b, i, j, self.back_ink(c), 4, style)
+                if layer == "back":
+                    ends.update(((a, b), (i, j)))
+        for a, b in sorted(ends):
+            if 0 <= a <= w and 0 <= b <= h:
+                p.setPen(QPen(QColor("#ffffff"), 1.6))
+                p.setBrush(QColor(self.back_ink(code)))
+                p.drawEllipse(QPointF(a, b), 6, 6)
+        if layer in ("main", "knot"):
+            for x, y, c in sheet.knots:
+                if code and c != code:
+                    continue
+                u, v = (x - 2 * x0) * 20, (y - 2 * y0) * 20
+                p.setPen(QPen(QColor("#111111"), 2.5))
+                if layer == "knot":
+                    p.setBrush(QColor("#ffffff"))
+                    p.drawEllipse(QPointF(u, v), 8, 8)
+                    p.setBrush(QColor("#111111"))
+                    p.drawEllipse(QPointF(u, v), 2, 2)
+                else:
+                    p.setBrush(QColor("#ffffff" if self.bw else self.pal[c]["hex"]))
+                    p.drawEllipse(QPointF(u, v), 16, 16)
+                    self.glyph(
+                        c,
+                        u,
+                        v,
+                        22,
+                        "#181818"
+                        if self.bw or QColor(self.pal[c]["hex"]).lightnessF() > 0.48
+                        else "#ffffff",
+                    )
+        if layer == "main":
+            for (x, y), ref in sheet.marks.items():
+                a, b = (x - x0) * 40, (y - y0) * 40
+                self.fill(a + 1, b + 1, 38, 38, self.ink)
+                self.label(a, b, 40, 40, ref, 21, "#ffffff", True, MID)
         p.restore()
-        self.label(
-            130,
-            2660,
-            1840,
-            58,
-            self.t(
-                f"Overlap  {o} cells    /    Coordinates count grid lines from the top left.",
-                f"接图重叠 {o} 格    /    坐标从左上角网格线 0 起算。",
-            ),
-            28,
-            self.muted,
+        note = self.t(
+            f"Overlap {o} cells. Count grid lines from zero.",
+            f"接图重叠 {o} 格，网格线从 0 起算。",
         )
+        if layer == "back":
+            note += self.t(
+                "  Dots mark endpoints. Follow the DMC number.",
+                "  圆点为真实端点。浅色线已加深，按 DMC 色号绣制。",
+            )
+        elif layer == "knot":
+            coords = [f"({x / 2:g}, {y / 2:g})" for x, y, c in sheet.knots if c == code]
+            if len(coords) <= 3:
+                note = (
+                    self.t(
+                        "Grid lines from 0. Stitch shared knots once.",
+                        "网格线从 0 起算，重叠处只绣一次。",
+                    )
+                    + "   "
+                    + "   ".join(coords)
+                )
+            else:
+                note += self.t(
+                    "  One knot at each ring. Work shared knots once.",
+                    "  每个圆心绣一颗法式结，重叠处只绣一次。",
+                )
+        elif sheet.marks:
+            note += self.t(
+                "  See E references in the stitch details.",
+                "  特殊格以分层附件的 E 编号明细为准。",
+            )
+        self.label(130, 2660, 1380, 58, note, 28, self.muted)
+        if layer == "main" and (col, row) in self.ranges:
+            first, last = self.ranges[col, row]
+            self.label(
+                1510,
+                2660,
+                460,
+                58,
+                self.t(f"Layers  {first}-{last}", f"分层附件  {first}-{last} 页"),
+                30,
+                self.accent,
+                True,
+                RIGHT,
+            )
+        elif layer != "main":
+            self.label(
+                1510, 2660, 460, 58, self.d["title"][:25], 26, self.muted, False, RIGHT
+            )
 
-    def write(self, path, o):
+    def write(self, path, o, layers=False):
         self.writer = QPdfWriter(str(path))
         self.writer.setResolution(254)
         self.writer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
@@ -465,12 +649,16 @@ class Chart:
         try:
             self.p.setRenderHint(QPainter.RenderHint.Antialiasing)
             self.p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-            self.cover()
-            for k in range(self.key_pages):
-                self.key(k)
-            for row in range(len(self.ys)):
-                for col in range(len(self.xs)):
-                    self.tile(col, row, o)
+            if layers:
+                self.total = len(self.layers)
+                for n, (col, row, kind, code) in enumerate(self.layers, 1):
+                    self.tile(col, row, o, n, kind, code)
+            else:
+                self.cover()
+                for k in range(self.key_pages):
+                    self.key(k)
+                for n, (col, row) in enumerate(self.panels, 2 + self.key_pages):
+                    self.tile(col, row, o, n)
         finally:
             self.p.end()
 
@@ -481,6 +669,9 @@ def charts(a, d, material, image, directory):
     app = QGuiApplication.instance() or QGuiApplication(["cross-stitch"])
     for kind in ("color", "bw") if a.pdf == "both" else [a.pdf]:
         chart = Chart(d, material, image, plan, a.lang == "zh-CN", kind == "bw")
-        chart.write(directory / (a.kxs.stem + "-" + kind + ".pdf"), a.overlap)
+        stem = a.kxs.stem + "-" + kind
+        chart.write(directory / (stem + ".pdf"), a.overlap)
+        if chart.layers:
+            chart.write(directory / (stem + "-layers.pdf"), a.overlap, layers=True)
         del chart
     del app
