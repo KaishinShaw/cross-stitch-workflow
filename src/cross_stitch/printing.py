@@ -3,7 +3,16 @@
 import math
 import os
 
-from PyQt6.QtCore import QByteArray, QDataStream, QMarginsF, QPointF, QRectF, Qt
+from PyQt6.QtCore import (
+    QByteArray,
+    QDataStream,
+    QIODevice,
+    QMarginsF,
+    QPointF,
+    QRectF,
+    QSaveFile,
+    Qt,
+)
 from PyQt6.QtGui import (
     QColor,
     QFont,
@@ -637,7 +646,10 @@ class Chart:
             )
 
     def write(self, path, o, layers=False):
-        self.writer = QPdfWriter(str(path))
+        target = QSaveFile(str(path))
+        if not target.open(QIODevice.OpenModeFlag.WriteOnly):
+            raise OSError(f"Cannot open PDF {path.name}: {target.errorString()}")
+        self.writer = QPdfWriter(target)
         self.writer.setResolution(254)
         self.writer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
         self.writer.setPageMargins(QMarginsF(0, 0, 0, 0), QPageLayout.Unit.Millimeter)
@@ -660,7 +672,11 @@ class Chart:
                 for n, (col, row) in enumerate(self.panels, 2 + self.key_pages):
                     self.tile(col, row, o, n)
         finally:
-            self.p.end()
+            finished = self.p.end()
+            # Release the writer before asking the device to commit its trailer.
+            del self.p, self.writer
+        if not finished or not target.commit():
+            raise OSError(f"Cannot finish PDF {path.name}: {target.errorString()}")
 
 
 def charts(a, d, material, image, directory):

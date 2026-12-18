@@ -3,7 +3,12 @@ set -eu
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "$@"
 cmake --build build --parallel "${JOBS:-3}"
 ctest --test-dir build -V
-./cross-stitch create examples/tiny.ppm --exact-palette --output build/diamond.kxs
-./cross-stitch inspect build/diamond.kxs
-python3 examples/masks.py
-./cross-stitch create build/masks.png --fractionals --exact-palette --edits examples/masks.json --output build/masks.kxs
+root=$(pwd)
+smoke=$(mktemp -d "$root/build/check.XXXXXXXX")
+trap 'rm -rf "$smoke"' EXIT
+cd "$smoke"
+mkdir build
+"$root/cross-stitch" create "$root/examples/tiny.ppm" --exact-palette --output diamond.kxs
+"$root/cross-stitch" inspect diamond.kxs
+python3 "$root/examples/masks.py"
+"$root/cross-stitch" create build/masks.png --fractionals --exact-palette --edits "$root/examples/masks.json" --output masks.kxs

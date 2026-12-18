@@ -7,11 +7,12 @@
 ## 绣一幅虞美人
 
 ```sh
-examples/render zh-CN
-./cross-stitch inspect build/poppies.kxs
+demo=$(examples/render zh-CN)
+printf '%s\n' "$demo"
+./cross-stitch inspect "$demo/poppies.kxs"
 ```
 
-脚本在 `build/` 中生成原创图样和精修文件。用 KXStitch 3.0.0 打开 **poppies.kxs**。子目录 `poppies-zh-CN` 里有两套各六页的 A4 图纸、OXS 文件、仿真预览及线表。每次修订请使用新的导出目录。英文图纸用 `examples/render en` 生成。
+脚本每次都在 `build/` 下新建独立目录并打印路径。构建检查另用临时样例。用 KXStitch 3.0.0 打开 **poppies.kxs**。子目录 `poppies-zh-CN` 里有两套各六页的 A4 图纸、OXS 文件、仿真预览及线表。每次修订请使用新的导出目录。英文图纸用 `examples/render en` 生成。
 
 图样共 80 × 104 格，使用 10 种绣线。按每英寸 14 格计算，尺寸约 14.5 × 18.9 厘米，未计装框余量。先按封面摆正绣布、标出中心，再找到四张分图。页眉的格号从 1 开始，网格线旁的数字从 0 起算，代表已经跨过的格数。接图处重叠三格，重复部分只绣一次。
 

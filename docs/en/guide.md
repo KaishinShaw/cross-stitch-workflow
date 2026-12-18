@@ -7,11 +7,12 @@ Use a Linux x86-64 machine and a trusted local input. Run the examples at the re
 ## Stitch the poppies
 
 ```sh
-examples/render en
-./cross-stitch inspect build/poppies.kxs
+demo=$(examples/render en)
+printf '%s\n' "$demo"
+./cross-stitch inspect "$demo/poppies.kxs"
 ```
 
-The script generates the original art and the editable plan in `build/`. Open **poppies.kxs** with KXStitch 3.0.0. The `poppies-en` subdirectory holds two six-page A4 charts, an OXS file, a simulated preview and the thread lists. Use a new output directory for each revision. Use `examples/render zh-CN` for Chinese charts.
+Each run creates a separate directory under `build/` and prints its path. The build checks use disposable samples. Open **poppies.kxs** with KXStitch 3.0.0. The `poppies-en` subdirectory holds two six-page A4 charts, an OXS file, a simulated preview and the thread lists. Use a new output directory for each revision. Use `examples/render zh-CN` for Chinese charts.
 
 The 80 × 104 design uses 10 thread colors. At 14 stitches per inch it measures 14.5 × 18.9 cm before mounting. Use the cover to orient the cloth. Mark the center, then identify the four chart tiles. The coordinates in each header count cells from 1. The numbers beside grid lines count completed cells from 0. Overlap is three cells. Stitch each shared section once.
 

@@ -3,10 +3,12 @@
 set -eu
 language=${1:-en}
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-cd "$root/build"
+destination=$(mktemp -d "$root/build/poppies.XXXXXXXX")
+cd "$destination"
 python3 "$root/examples/poppies.py"
 "$root/cross-stitch" create poppies.png --palette 500,501,503,902,304,350,352,353,728,3822 \
   --preset ink-wash --fractionals --edits poppies.json --title '虞美人  /  Red poppies' --output poppies.kxs
 "$root/cross-stitch" export poppies.kxs --pdf both --tiles 2x2 --floss --preview --oxs \
   --lang "$language" --out "poppies-$language"
-"$root/cross-stitch" inspect poppies.kxs --compare-oxs "poppies-$language/poppies.oxs"
+"$root/cross-stitch" inspect poppies.kxs --compare-oxs "poppies-$language/poppies.oxs" >&2
+printf '%s\n' "$destination"

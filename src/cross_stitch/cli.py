@@ -92,7 +92,12 @@ def create(a):
     if a.verb == "prepare":
         result = Image.new("RGBA", (w, h))
         result.putdata([(*catalog[c], 255) if c else (0, 0, 0, 0) for c in grid])
-        result.save(a.output, format="PNG")
+        with tempfile.TemporaryDirectory(dir=a.output.parent) as work:
+            staged = Path(work) / "prepared.png"
+            result.save(staged, format="PNG")
+            with Image.open(staged) as png:
+                png.verify()
+            staged.replace(a.output)
         return
     if not 1 <= a.ct <= 255:
         raise ValueError("Invalid cloth count")
