@@ -159,6 +159,12 @@ def main():
     save.add_argument("--tiles", default="auto")
     save.add_argument("--overlap", type=int, default=3)
     save.add_argument("--out", type=Path, required=True)
+    for command in (check, save):
+        command.add_argument(
+            "--use-gui-strands",
+            action="store_true",
+            help="Resolve normal and backstitch conflicts from the GUI palette in memory",
+        )
     a = parser.parse_args()
     try:
         check_resources()
@@ -166,7 +172,7 @@ def main():
             create(a)
         else:
             data = native("inspect", a.kxs)
-            read_settings(data)
+            read_settings(data, palette(), a.use_gui_strands)
             validate_pattern(data)
             if a.verb == "export":
                 return export(a, data)

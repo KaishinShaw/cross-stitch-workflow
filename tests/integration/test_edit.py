@@ -59,3 +59,80 @@ class Edits(Workspace):
             self.assertIn("CT", error)
         self.edit("metric", "5.5", "6.3")
         self.assertIn("unequal", self.run_cli("inspect", self.edited, ok=False))
+
+    def test_replace_clear_unused(self):
+        self.edit("replace", "310", "01", "clear")
+        before = self.edited.read_bytes()
+        res = self.run_cli("inspect", self.edited, "--json")
+        self.assertIn("310", self.stderr)
+        d = json.loads(res)
+        self.assertEqual(d["strands"], {"B5200": {"half": 1, "knot": 1}})
+        self.assertNotIn("310", d["instructions"])
+        self.assertEqual(d["lines"], [[1, 3, 10, 10, "01"]])
+        self.assertEqual(before, self.edited.read_bytes())
+
+    def test_gui_strands_are_opt_in(self):
+        self.edit("strands", "310", "3", "1")
+        before = self.edited.read_bytes()
+        err = self.run_cli("inspect", self.edited, ok=False)
+        for s in ("310", "back", "2", "1", "--use-gui-strands"):
+            self.assertIn(s, err)
+        out = self.path / "out"
+        self.run_cli("export", self.edited, "--floss", "--out", out, ok=False)
+        self.assertFalse(out.exists())
+        d = json.loads(
+            self.run_cli("inspect", self.edited, "--json", "--use-gui-strands")
+        )
+        self.assertEqual(d["strands"]["310"]["back"], 1)
+        self.assertEqual(d["strands"]["B5200"], {"half": 1, "knot": 1})
+        self.run_cli(
+            "export", self.edited, "--use-gui-strands", "--floss", "--oxs", "--out", out
+        )
+        info = ET.parse(out / "edited.oxs").find("properties").get("instructions")
+        self.assertIn("310 back=1", info)
+        self.assertNotIn("310 back=2", info)
+        rows = {
+            f["code"]: f["strands"]
+            for f in json.loads((out / "edited-floss.json").read_text())["colors"]
+        }
+        self.assertEqual(rows["310"], {"back": 1, "full": 3})
+        self.assertEqual(rows["B5200"], {"full": 2, "half": 1, "knot": 1})
+        self.assertEqual(before, self.edited.read_bytes())
+
+    def test_normal_update_preserves_user_notes(self):
+        self.edit(
+            "metadata", '{"310":{"back":2},"B5200":{"normal":2,"half":1,"knot":1}}'
+        )
+        self.edited.replace(self.file)
+        self.edit("notes", "User notes\nCSW/1\nB5200 normal=2\nKeep this line")
+        self.edited.replace(self.file)
+        self.edit("strands", "B5200", "3", "1")
+        self.assertIn("normal", self.run_cli("inspect", self.edited, ok=False))
+        d = json.loads(
+            self.run_cli("inspect", self.edited, "--json", "--use-gui-strands")
+        )
+        self.assertEqual(d["strands"]["B5200"], {"normal": 3, "half": 1, "knot": 1})
+        for msg in ("User notes", "Keep this line", "B5200 normal=3", "B5200 half=1"):
+            self.assertIn(msg, d["instructions"])
+        self.assertNotIn("B5200 normal=2", d["instructions"])
+
+    def test_invalid_rule_metadata(self):
+        for raw in (
+            "[]",
+            "[1]",
+            "not-json",
+            "null",
+            "",
+            '{"310":{"back":0}}',
+            '{"677":{"normal":7}}',
+        ):
+            with self.subTest(raw=raw):
+                self.edit("metadata", raw)
+                self.assertIn(
+                    "strand", self.run_cli("inspect", self.edited, ok=False).lower()
+                )
+
+    def test_override_never_sanitizes_bad_data(self):
+        self.edit("strands", "310", "0", "1")
+        err = self.run_cli("inspect", self.edited, "--use-gui-strands", ok=False)
+        self.assertIn("310", err)

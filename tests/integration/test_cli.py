@@ -29,6 +29,7 @@ class Workspace(unittest.TestCase):
             capture_output=True,
             text=True,
         )
+        self.stderr = r.stderr
         if ok:
             self.assertEqual(r.returncode, 0, r.stderr)
             return r.stdout

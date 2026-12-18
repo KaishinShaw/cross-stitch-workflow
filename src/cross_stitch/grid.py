@@ -56,7 +56,10 @@ def validate(edits, w, h, catalog):
         if key in seen:
             raise ValueError(f"Duplicate line at {key}")
         seen.add(key)
-    rules = edits.get("strands", {})
+    validate_rules(edits.get("strands", {}), catalog)
+
+
+def validate_rules(rules, catalog):
     if not isinstance(rules, dict):
         raise ValueError("Expected strands object")
     for code, overrides in rules.items():

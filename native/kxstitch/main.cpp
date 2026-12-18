@@ -116,9 +116,11 @@ static QJsonObject inspect(Document &doc) {
         lines.append(QJsonArray{b->start.x(), b->start.y(), b->end.x(), b->end.y(), code(b->colorIndex)});
     for (auto k : grid.knots())
         knots.append(QJsonArray{k->position.x(), k->position.y(), code(k->colorIndex)});
-    auto rules = QJsonDocument::fromJson(doc.property("csw.strands.v1").toString().toUtf8());
+    const auto raw = doc.property("csw.strands.v1");
+    auto rules = QJsonDocument::fromJson(raw.toString().toUtf8());
+    require(!raw.isValid() || rules.isObject(), "Invalid strand rules: expected a JSON object");
     auto notes = doc.property("instructions").toString();
-    require(!rules.isNull() || !notes.contains("CSW/1"), "Missing strand rules");
+    require(raw.isValid() || !notes.split('\n').contains("CSW/1"), "Missing strand rules");
     double ct = doc.property("horizontalClothCount").toDouble();
     require(ct == doc.property("verticalClothCount").toDouble(), "Unsupported unequal cloth counts");
     QJsonObject data{{"width", grid.width()},
