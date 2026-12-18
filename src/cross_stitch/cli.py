@@ -12,7 +12,7 @@ from xml.etree import ElementTree as ET
 
 from PIL import Image
 
-from . import colors, oxs, thread
+from . import __version__, colors, oxs, thread
 from .grid import pattern
 from .oxs import validate_pattern
 
@@ -119,6 +119,9 @@ def export(a, d):
 
 def main():
     parser = argparse.ArgumentParser(prog="cross-stitch")
+    parser.add_argument(
+        "--version", action="version", version=f"%(prog)s {__version__}"
+    )
     verbs = parser.add_subparsers(dest="verb", required=True)
     for name in ("create", "prepare"):
         make = verbs.add_parser(name)

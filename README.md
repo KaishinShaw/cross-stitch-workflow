@@ -1,6 +1,7 @@
 # Cross Stitch Workflow
 
-[简体中文](README.zh-CN.md) · Linux x86-64 · Development snapshot
+[简体中文](README.zh-CN.md) · Linux x86-64 · v0.1.0
+
 [Complete guide](docs/en/guide.md) · [Formats and tests](docs/en/verification.md) · [Example generator](examples/poppies.py)
 
 Create editable hand cross-stitch patterns offline with a small companion built from KXStitch 3.0.0 sources. Independent project, unaffiliated with KDE. Start with a tiny diamond to verify native KXS reading and exact DMC colors.

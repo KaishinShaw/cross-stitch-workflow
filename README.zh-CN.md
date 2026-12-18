@@ -1,6 +1,7 @@
 # Cross Stitch Workflow
 
-[English](README.md) · Linux x86-64 · 开发版
+[English](README.md) · Linux x86-64 · v0.1.0
+
 [完整使用教程](docs/zh-CN/guide.md) · [格式与验收](docs/zh-CN/verification.md) · [公开图样生成器](examples/poppies.py)
 
 这个独立项目用 KXStitch 3.0.0 源码构建配套程序，在本机离线生成可编辑的手工十字绣工程。项目由社区维护，与 KDE 无隶属关系。先用小菱形检查 DMC 原色导入和 KXS 读写。

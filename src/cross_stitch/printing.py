@@ -104,7 +104,9 @@ class Chart:
         self.p.drawLine(QPointF(x, y), QPointF(u, v))
 
     def label(self, x, y, w, h, s, size=32, color=None, bold=False, align=LEFT):
-        font = QFont("Noto Sans CJK SC")
+        # Keep the digits of mixed labels searchable in Qt PDF font subsets.
+        font = QFont()
+        font.setFamilies(["DejaVu Sans", "Noto Sans CJK SC"])
         font.setPixelSize(size)
         font.setBold(bold)
         self.p.setFont(font)

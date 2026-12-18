@@ -65,6 +65,10 @@ class Print(Workspace):
             )
             self.assertIn("310", text)
             self.assertIn("3371", text)
+            cover, key = text.split("\f")[:2]
+            self.assertIn("B5200", key)
+            self.assertIn("21.8", cover)
+            self.assertIn("29.0", cover)
             for token in ["1-42", "40-81", "79-120", "1-55", "53-108", "106-160"]:
                 self.assertIn(token, text)
             # Cross-page line should leave ink inside the first panel.

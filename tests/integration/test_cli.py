@@ -82,3 +82,10 @@ class Creation(Workspace):
             "create", self.img, "--exact-palette", "--output", self.file, ok=False
         )
         self.assertIn("alpha", error)
+
+    def test_release_version(self):
+        import tomllib
+
+        project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+        self.assertEqual(self.run_cli("--version").strip(), "cross-stitch 0.1.0")
+        self.assertEqual(project["version"], "0.1.0")
