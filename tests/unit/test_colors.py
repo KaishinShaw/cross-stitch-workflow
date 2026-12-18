@@ -7,7 +7,6 @@ class Colors(Workspace):
     def test_ciede(self):
         from cross_stitch import cli
 
-        self.assertTrue(hasattr(cli, "colors"), "missing perceptual matching")
         self.assertAlmostEqual(
             cli.colors.delta((50, 2.6772, -79.7751), (50, 0, -82.7485)),
             2.0425,

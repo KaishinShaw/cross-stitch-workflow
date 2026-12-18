@@ -45,6 +45,17 @@ def validate(edits, w, h, catalog):
                 raise ValueError(error)
             if key == "lines" and row[:2] == row[2:4]:
                 raise ValueError(error)
+    seen = set()
+    for x, y, c in edits.get("knots", []):
+        if (x, y) in seen:
+            raise ValueError(f"Duplicate knot at {(x, y)}")
+        seen.add((x, y))
+    seen.clear()
+    for x, y, u, v, c in edits.get("lines", []):
+        key = tuple(sorted(((x, y), (u, v))))
+        if key in seen:
+            raise ValueError(f"Duplicate line at {key}")
+        seen.add(key)
     rules = edits.get("strands", {})
     if not isinstance(rules, dict):
         raise ValueError("Expected strands object")

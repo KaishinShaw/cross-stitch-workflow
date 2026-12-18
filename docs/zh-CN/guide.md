@@ -1,0 +1,72 @@
+# 从图片到上布
+
+[English](../en/guide.md) · [构建方法](../../README.zh-CN.md) · [格式与验收](verification.md)
+
+在 Linux x86-64 上使用可信的本地文件。执行 `docker/check` 后，从仓库根目录运行下列命令。助手会临时隔离编辑器配置，转换时无需图形桌面、账号或联网。自定义构建目录时，将 `CSW_BUILD` 设为构建目录的绝对路径。
+
+## 绣一幅虞美人
+
+```sh
+examples/render zh-CN
+./cross-stitch inspect build/poppies.kxs
+```
+
+脚本在 `build/` 中生成原创图样和精修文件。用 KXStitch 3.0.0 打开 **poppies.kxs**。子目录 `poppies-zh-CN` 里有两套各六页的 A4 图纸、OXS 文件、仿真预览及线表。每次修订请使用新的导出目录。英文图纸用 `examples/render en` 生成。
+
+图样共 80 × 104 格，使用 10 种绣线。按每英寸 14 格计算，尺寸约 14.5 × 18.9 厘米，未计装框余量。先按封面摆正绣布、标出中心，再找到四张分图。页眉的格号从 1 开始，网格线旁的数字从 0 起算，代表已经跨过的格数。接图处重叠三格，重复部分只绣一次。
+
+开绣前先看线表。大符号代表全针，小符号表示对应角。同色两个对角合成一针半针，三个角合成一针 3/4 针。相邻两角保留两针 1/4 针。回针按线型区分颜色，带圈的符号表示法式结。先完成底针，最后处理回针与法式结。
+
+## 准备图片
+
+```sh
+./cross-stitch prepare photo.jpg --width 120 --height 160 --colors 12 \
+  --fractionals --output build/review.png
+./cross-stitch create build/review.png --exact-palette --fractionals \
+  --ct 14 --output build/design.kxs
+```
+
+启用分数针后，预处理图宽高分别是成品网格的两倍。不传尺寸会保留输入像素数。只指定宽或高时保持原比例，同时传入宽高会拉伸到相应矩形。分数针输入宽高均须为偶数，建议用 sRGB 图片。
+
+| 选项 | 行为 |
+| --- | --- |
+| `--colors N` | RGB 中位切分后映射 DMC，最多 N 色。默认 12，最大 140。 |
+| `--palette 310,01,B5200` | 在指定线号内匹配，区分大小写并保留前导零。 |
+| `--exact-palette` | 按原始 DMC RGB 值导入。遇到未知实色、半透明像素或缩放要求会报错。 |
+
+普通模式将 Alpha 低于 128 的区域留白，实心白保留为颜色。浅纸背景可加 `--preset ink-wash` 去掉低饱和浅色、压深墨色并清理孤点。请检查细线与高光。像素匹配默认使用 CIEDE2000。与旧设计对照时可用 `--metric cie76` 采用 Lab 欧氏距离，并固定同一组线号。
+
+## 重建与精修
+
+```sh
+./cross-stitch create examples/tiny.ppm --exact-palette \
+  --edits examples/tiny-edits.json --title Diamond --output build/edited.kxs
+./cross-stitch inspect build/edited.kxs --json
+```
+
+参见[第一版坐标规范](../../schemas/edits-v1.json)。尺寸按格填写。左上角为原点，向右为 x 正方向，向下为 y 正方向。坐标均为**半格整数**，每格横纵各两单位。
+
+| 字段 | 说明 |
+| --- | --- |
+| size | 必填的 [宽,高]，单位为格。另设 version 为 1。 |
+| protect | 保护框 [左,上,右,下]，不含右边和下边。框内禁用格内简化和指定半针替换。 |
+| halves | [x,y,方向,线号]，格子左上角两坐标均为偶数。方向用正斜杠或 JSON 转义的反斜杠。只可替换已有底针的单色格。 |
+| lines | 每段直回针写作 [起点x,起点y,终点x,终点y,线号]，相邻段共用端点。 |
+| knots | 每颗法式结为 [x,y,线号]。 |
+| strands | 以线号字符串为键，normal、half、back、knot 分别指定普通针、半针、回针、结粒的股数，范围 1–6。默认普通针两股、回针一股。 |
+
+可选 `--simplify` 在完全覆盖的混色格内合并相近颜色。保护区在图像预处理后生效。保留原始素材，将手工精修另存为新的 KXS。再次运行 create 会替换目标文件及其中的手工修改。每次 export 都重新读取保存后的 KXS。
+
+## 打印与交换
+
+```sh
+./cross-stitch export build/design.kxs --pdf both --paper A4 --tiles 3x3 \
+  --overlap 3 --lang zh-CN --oxs --preview --floss --out build/edition-1
+./cross-stitch inspect build/design.kxs --compare-oxs build/edition-1/design.oxs
+```
+
+至少选一种格式。PDF 支持 color、bw 和 both，默认自动分页。按 100% 原尺寸打印，核对 20 毫米标尺。120 × 160 格在 28CT 布上跨两线等效 14CT，成品约 21.8 × 29.0 厘米。相框可视内窗应按成品另选。
+
+CSV 与 JSON 线表按单股长度累计，包含 20% 余量。每绞 8 米、6 股，单股总长 48 米。采购时还应考虑个人走线及藏线习惯。各针法的股数请以 KXS、PDF 和线表为准，OXS 阅读器可能忽略相关信息。
+
+错误写入标准错误流，退出码非零。导出时先在临时目录生成整套文件，目标目录非空会停止。重试前检查资源、坐标与不支持的针法。当前支持上游 DMC 色卡和 kxstitch 符号库。预处理最多 400 万像素，预览最多 4800 万像素，横纵布目须相同且为整数，图纸最多区分五种回针线型。

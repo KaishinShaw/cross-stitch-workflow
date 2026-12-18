@@ -144,6 +144,20 @@ def write(d, path):
 def compare(d, path):
     # Independent decoder: compare multisets of colored corners, including duplicates.
     root = ET.parse(path).getroot()
+    if (
+        root.tag != "chart"
+        or root.find("partstitches/*") is not None
+        or root.find("special_stitch_models/*") is not None
+    ):
+        raise ValueError("Unsupported OXS variant")
+    for section, tag in (
+        ("fullstitches", "stitch"),
+        ("backstitches", "backstitch"),
+        ("ornaments_inc_knots_and_beads", "object"),
+    ):
+        for node in root.findall(section + "/*"):
+            if node.tag != tag or "palindex" not in node.attrib:
+                raise ValueError(f"Unrecognized OXS entry in {section}")
     prop = root.find("properties")
     if prop is None or any(
         prop.get(k) != str(n)

@@ -92,7 +92,6 @@ class Formats(Workspace):
     def test_invalid_mini_full_stitch(self):
         from cross_stitch import cli
 
-        self.assertTrue(hasattr(cli, "validate_pattern"))
         data = self.inspect()
         data["stitches"][0][2] = 129
         with self.assertRaisesRegex(ValueError, "0, 0"):

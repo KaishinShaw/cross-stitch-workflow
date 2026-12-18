@@ -72,6 +72,12 @@ def native(command, path, data=None):
 
 
 def create(a):
+    for source in (a.image, getattr(a, "edits", None)):
+        if source and (
+            source.resolve() == a.output.resolve()
+            or (a.output.exists() and source.samefile(a.output))
+        ):
+            raise ValueError("Output would overwrite input")
     catalog = palette()
     w, h, grid = colors.prepare(a, catalog)
     if a.verb == "prepare":
