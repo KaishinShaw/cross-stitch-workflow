@@ -70,3 +70,30 @@ Select one or more formats. Use `--pdf color`, `--pdf bw` or both. The default t
 The CSV and JSON totals include 20% allowance. Meters are single-strand lengths. One 8 m six-strand skein supplies 48 m. Check supplies and allow for individual carrying and finishing habits. For per-stitch strand instructions keep the KXS, PDF and thread list. OXS readers may omit that metadata.
 
 The CLI reports errors on stderr with a nonzero exit. Export stages all requested formats and refuses a nonempty destination. Check for a missing resource, invalid edit location or unsupported object before retrying. The build supports the bundled upstream DMC scheme and kxstitch symbols. Limits include four million prepared pixels, a 48 MP preview, equal integral counts per inch, and five distinct backstitch styles on paper.
+
+## Read a project saved by the editor
+
+The CLI creates documents in stitches per inch (CT). Both axes must match. For a metric document, it restores the nearest whole count in 1–255 only if converting that count back to one decimal place gives the **original** stitches per cm. Thus 5.5/cm becomes 14 CT and 6.3/cm becomes 16 CT. A value such as 5.4/cm has no reversible match and stops export. Check the fabric before using this conversion. The CLI writes the conversion to stderr. JSON inspection includes the original `source_per_cm` alongside the restored `ct`. All dimensions, OXS counts and estimates use the restored count.
+
+If the palette manager changes an explicitly specified regular or backstitch count, the default check stops and shows the code and both counts. After checking the edit, pass the same option to both commands.
+
+```sh
+./cross-stitch inspect build/edited.kxs --json --use-gui-strands
+./cross-stitch export build/edited.kxs --use-gui-strands --pdf both --oxs --floss --out build/reconciled
+```
+
+Only conflicting regular and backstitch counts follow the GUI. Explicit half-stitch and knot rules remain in place. The option changes the in-memory instructions and exports for that run. The master remains unchanged. Rules for a deleted color with no remaining stitches, outlines or knots are ignored with a warning. Invalid rules or missing colors in live stitches still stop processing.
+
+## Use the layer sheets
+
+The complete chart retains its page numbering. For each printed style with backstitches, knots or ambiguous cells, a separate `-color-layers.pdf` or `-bw-layers.pdf` covers just the affected tiles. Use the **Layers** page range at the bottom of a main tile. The attachment has its own page numbers and uses the same grid and overlap. Print only the sheets you need.
+
+1. Use **BASE** to see the underlying stitches without overlays. A main-chart label such as E1 refers to the matching tile's **STITCH DETAILS**. Work each listed entry separately, even for opposite quarters of one color. Columns and rows start at 1. TL, TR, BL and BR mean top left, top right, bottom left and bottom right.
+2. Use each **BACKSTITCH** sheet for its named floss and strand count. Dots mark actual segment endpoints. A line cut off by a page edge can continue onto another tile. Pale guides are darkened on paper. Use the DMC code for the real thread.
+3. Add **KNOT** stitches last. The ring center gives the location. Coordinates start at grid line 0. A mark in an overlap is the same stitch. The extra pages do not increase the shopping totals.
+
+## Runtime and compatibility
+
+This is a source distribution. Installing only the Python package leaves the native program and its data unbuilt. Use `docker/check` or point `CSW_BUILD` to an existing build containing `bin/csw-native` and `share/kxstitch`. Little CMS 2 is loaded on demand for CIEDE2000. The native binary can also require it through ImageMagick. Version queries and exact PNG preparation avoid the Python CMS binding.
+
+Automatic selection still uses CIEDE2000 to choose DMC candidates. The metric option controls the final pixel assignment. Use an explicit palette to compare metrics. The OXS comparison now checks separate stitch types, required sections and ordered palette indices, including RGB values. Files that passed an older corner-only comparison may fail. A three-quarter and its documented half-plus-quarter representation are equivalent in this exchange profile.

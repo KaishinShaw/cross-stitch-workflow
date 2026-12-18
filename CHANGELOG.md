@@ -1,3 +1,23 @@
+# Cross Stitch Workflow 0.2.0
+
+Linux x86-64 · Source release · [English guide](docs/en/guide.md) · [中文教程](docs/zh-CN/guide.md)
+
+## English
+
+* Restore integer counts for reversible metric densities. Resolve explicit palette conflicts with `--use-gui-strands` after checking the warning. Original masters remain unchanged.
+* Compare physical OXS stitch types, sections, colors and indices. A former match based on corner coverage alone can now fail. Three-quarter stitches retain the documented half-plus-quarter encoding.
+* Find separate base, outline, knot and exception sheets in the new layer PDFs. Affected main tiles point to their pages. The estimates count physical stitches once.
+* Build from source with `docker/check`. Version queries work without the Python Little CMS binding. Color selection is unchanged.
+* Digital verification uses KXStitch 3.0.0, Embroiderly 0.8.0 and rendered A4 charts. Physical printing and sample stitching have not been verified. Check the 20 mm bar before printing a full set.
+
+## 中文
+
+* 按可逆条件还原公制工程的整数布目。股数冲突时可核对提示，再用 `--use-gui-strands` 显式采用调色板中的普通针和回针股数。母版保持原样。
+* OXS 现在会核对针法类型、章节、颜色与索引。旧版仅凭占角相同而通过的文件可能被拒绝。三分之四针仍按半针加一角交换。
+* 分层附件提供底针、分色回针、法式结及特殊针法明细。相关主图分图标明附件页码。采购用量只计一次。
+* 使用 `docker/check` 从源码构建。查询版本无需加载 Python 侧的 Little CMS 绑定。沿用原有配色行为。
+* 数字验收使用 KXStitch 3.0.0、Embroiderly 0.8.0 和 A4 转图检查。尚未实物试印或试绣，批量打印前请核对 20 毫米标尺。
+
 # Cross Stitch Workflow 0.1.0
 
 Linux x86-64 · Source release · [English guide](docs/en/guide.md) · [中文教程](docs/zh-CN/guide.md)

@@ -7,3 +7,5 @@
 5. Keep the English and Simplified Chinese guides in sync. Exclude private material, paths, credentials, binary dependencies and generated files from all commits. Publish only after reviewing the full history.
 
 Use GPL-2.0-or-later for code and CC0 for original example artwork. Cite upstream sources.
+
+For native edits, add a small round trip with the test-only stock editor. For OXS, use literal XML and a counterexample that should fail. For print changes, assert both numeric page metadata and the rendered content at known positions. Keep single-strand totals independent of layer and overlap counts. Follow the [release checks](docs/en/verification.md) before tagging.

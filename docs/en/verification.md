@@ -4,7 +4,7 @@
 
 Python prepares pixels and produces a transient stitch list. The native Qt helper links a subset of [KXStitch 3.0.0](https://github.com/KDE/kxstitch/tree/v3.0.0/src) without a separate copy of the editor in this repository. It calls Document::write and Document::readKXStitch. The build stages the pinned DMC and symbol files. The launcher checks both hashes and isolates HOME and XDG settings. The helper is an internal interface.
 
-KXS is the master. The native palette stores normal and backstitch counts. Extra rules are stored as JSON text in the csw.strands.v1 document property with a CSW/1 note in instructions. A subsequent export reads the latest KXS. A changed default that contradicts an explicit rule is an error. A regular KXS without the property uses editor defaults. Leave the generated instructions intact.
+KXS is the master. The native palette stores normal and backstitch counts. Extra rules are stored as JSON text in the csw.strands.v1 document property with a CSW/1 note in instructions. A subsequent export reads the latest KXS. A changed default that contradicts an explicit rule stops processing unless you explicitly adopt valid GUI counts for this run. A regular KXS without the property uses editor defaults. Leave the generated instructions intact.
 
 ## Run the tests
 
@@ -19,14 +19,14 @@ The final command verifies the source archive hash on the host, pipes the commit
 
 ## Interchange profile
 
-The [OXS](https://www.ursasoftware.com/OXSFormat/) writer follows the exchange subset in [Embroiderly 0.8.0](https://github.com/embroidery-space/embroiderly/blob/v0.8.0/crates/embroiderly-parsers/src/oxs.rs). Palette index zero denotes cloth. Masks use bits 1, 2, 4, 8 from top left, top right, bottom left to bottom right. A half is mask 6 or 9. A three-quarter becomes a half plus the remaining same-color quarter. Quarters are regular partial stitches, with petit set to false. Line and knot coordinates are divided by two. Comparison checks dimensions, density, DMC identifiers, occupied corners with multiplicity, line segments and knot locations. Compare files written with this profile. Other OXS dialects and mini stitches can be rejected. Symbols, page layouts and strand rules are outside this OXS guarantee.
+The [OXS](https://www.ursasoftware.com/OXSFormat/) writer follows the exchange subset in [Embroiderly 0.8.0](https://github.com/embroidery-space/embroiderly/blob/v0.8.0/crates/embroiderly-parsers/src/oxs.rs). Palette index zero denotes cloth. Masks use bits 1, 2, 4, 8 from top left, top right, bottom left to bottom right. A half is mask 6 or 9. A three-quarter becomes a half plus the remaining same-color quarter. Quarters are regular partial stitches, with petit set to false. Line and knot coordinates are divided by two. Comparison checks required sections, ordered palette indices, DMC identifiers and RGB, dimensions, density, physical stitches with multiplicity, line endpoints in either order and knot locations. Opposite quarter stitches remain separate from a single half. Compare files written with this profile. Other OXS dialects and mini stitches can be rejected. Symbols, page layouts and strand rules are outside this OXS guarantee.
 
 ## Reproduce a release check
 
 1. Run the [diamond edit example](guide.md). Open the file in the original editor. Erase just the full stitch in the first cell, save under a new name and reopen. Compare the output from `inspect --json` with the original. Expect 24 stitch entries, identical half direction, backstitch, knot, symbols and strands.
 2. Generate the all-mask fixture and OXS as below. Open it in [Embroiderly](https://docs.embroiderly.niusia.me/reference/pattern-formats), export to a second OXS and reopen that file. Compare using the command below. Repeat for the poppies. Use public artwork or an offline isolated application.
 3. Check the A4 pages in print preview at 100%. Check the symbol key, joins, overlaid lines, and threads against the original grid. The test suite also renders a 120 × 160 case to two sets of 11 pages. Meter estimates follow the KXStitch stitch weights and use half-grid Manhattan length for backstitches. Branching or long thread carries affect actual usage.
-4. Before tagging, review all commits for private paths, assets and credentials. Require a clean local and container run, successful CI, both application checks, a new review of printable results, and maintainer approval of the separate local project. Never upload local acceptance files.
+4. Before tagging, review all commits for private paths, assets and credentials. Require a clean local and container run, successful CI, both application checks, a new review of printable results, and a private local regression check. Record whether physical proofing was performed. Never upload local acceptance files.
 
 ```sh
 python3 examples/masks.py
@@ -37,3 +37,10 @@ python3 examples/masks.py
 ```
 
 The initial Linux checks used the original KXStitch 3.0.0 executable with an isolated offscreen clipboard and Embroiderly 0.8.0 in an offline browser after loading. The diamond edit retained all other fields. The 16 × 2 fixture and 80 × 104 flower both passed the OXS position comparison. Repeat with each release candidate.
+
+## 0.2 release checklist
+
+* The test-only stock editor writes synthetic KXS variants with KXStitch's native API. Check 5.5/cm and 6.3/cm against 14 and 16 CT. Reject 5.4/cm, unequal axes and damaged rules. Check that a conflict override preserves explicit half and knot counts. Compare input bytes before and after.
+* In separate copies of the diamond, change the 310 outline from two strands to one in Palette Manager, and replace 310 with 01 before clearing unused colors. Save and reopen. Check the conflict warning, the opt-in export, and omission of the deleted rule. Keep original masters.
+* Compare exported OXS with both re-exports from the reader. Check failure on misfiled objects, wrong indices, missing or repeated stitches and changed types. Use literal exchange examples independent of the writer.
+* Render both print styles. Verify the scale bar, repeated grid coordinates, true segment endpoints, legibility of white lines, unoccluded base symbols, knot centers, per-tile E references and thread totals. Layer sheets cover affected tiles only. A separate check simulates missing CMS and missing build resources.

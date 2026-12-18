@@ -1,14 +1,16 @@
 # Cross Stitch Workflow
 
-[简体中文](README.zh-CN.md) · Linux x86-64 · v0.1.0
+[简体中文](README.zh-CN.md) · Linux x86-64 · v0.2.0
 
 [Complete guide](docs/en/guide.md) · [Formats and tests](docs/en/verification.md) · [Example generator](examples/poppies.py)
 
 Create editable hand cross-stitch patterns offline with a small companion built from KXStitch 3.0.0 sources. Independent project, unaffiliated with KDE. Start with a tiny diamond to verify native KXS reading and exact DMC colors.
 
+The [editing guide](docs/en/guide.md#read-a-project-saved-by-the-editor) covers reversible metric counts, optional GUI strand reconciliation, strict stitch comparison and printable layers. Use the layer sheets for base symbols covered by outlines or knots.
+
 ## Run from source
 
-Install the build packages listed in [docker/Dockerfile](docker/Dockerfile). Use the system Python. From the repository root run the following commands.
+Install the build packages listed in [docker/Dockerfile](docker/Dockerfile). Use the system Python. This source release requires the native build and its resources in addition to the Python dependencies. From the repository root run the following commands.
 
 ```sh
 docker/check

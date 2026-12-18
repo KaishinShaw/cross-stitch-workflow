@@ -88,5 +88,5 @@ class Creation(Workspace):
         import tomllib
 
         project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
-        self.assertEqual(self.run_cli("--version").strip(), "cross-stitch 0.1.0")
-        self.assertEqual(project["version"], "0.1.0")
+        self.assertEqual(self.run_cli("--version").strip(), "cross-stitch 0.2.0")
+        self.assertEqual(project["version"], "0.2.0")
