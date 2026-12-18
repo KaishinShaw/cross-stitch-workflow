@@ -10,6 +10,7 @@ import tempfile
 from xml.etree import ElementTree as ET
 
 from PIL import Image
+from . import colors
 
 
 BUILD = Path(os.environ.get("CSW_BUILD", Path(__file__).resolve().parents[2] / "build")).resolve()
@@ -48,38 +49,45 @@ def native(command, path, data=None):
 
 
 def create(a):
-    image = Image.open(a.image).convert("RGBA")
-    codes = {rgb:c for c,rgb in palette().items()}
-    rows = []
-    for y in range(image.height):
-        for x in range(image.width):
-            *rgb, alpha = image.getpixel((x,y))
-            if alpha not in (0,255):
-                raise ValueError(f"Expected binary alpha at ({x},{y})")
-            if alpha:
-                if tuple(rgb) not in codes:
-                    raise ValueError(f"Not an exact DMC color at ({x},{y})")
-                rows.append([x,y,15,codes[tuple(rgb)]])
-    if not rows:
-        raise ValueError("Image is empty")
-    native("create", a.output, dict(width=image.width, height=image.height, ct=14,
+    catalog = palette()
+    w,h,grid = colors.prepare(a,catalog)
+    if a.verb == "prepare":
+        result = Image.new("RGBA", (w,h))
+        result.putdata([(*catalog[c],255) if c else (0,0,0,0) for c in grid])
+        result.save(a.output, format="PNG")
+        return
+    rows = [[i%w,i//w,15,c] for i,c in enumerate(grid) if c]
+    if not 1 <= a.ct <= 255:
+        raise ValueError("Invalid cloth count")
+    native("create", a.output, dict(width=w, height=h, ct=a.ct, title=a.title,
                                    palette=list(dict.fromkeys(s[-1] for s in rows)), stitches=rows))
 
 
 def main():
     parser = argparse.ArgumentParser(prog="cross-stitch")
     verbs = parser.add_subparsers(dest="verb", required=True)
-    make = verbs.add_parser("create")
-    make.add_argument("image", type=Path)
-    make.add_argument("--exact-palette", action="store_true", required=True)
-    make.add_argument("--output", type=Path, required=True)
+    for name in ("create", "prepare"):
+        make = verbs.add_parser(name)
+        make.add_argument("image", type=Path)
+        group=make.add_mutually_exclusive_group()
+        group.add_argument("--exact-palette", action="store_true")
+        group.add_argument("--palette")
+        group.add_argument("--colors",type=int)
+        make.add_argument("--width", type=int)
+        make.add_argument("--height", type=int)
+        make.add_argument("--preset",choices=["ink-wash"])
+        make.add_argument("--metric",choices=["cie76","ciede2000"],default="ciede2000")
+        make.add_argument("--output", type=Path, required=True)
+        if name=="create":
+            make.add_argument("--ct",type=int,default=14)
+            make.add_argument("--title",default="")
     check = verbs.add_parser("inspect")
     check.add_argument("kxs", type=Path)
     check.add_argument("--json", action="store_true")
     a = parser.parse_args()
     try:
         check_resources()
-        if a.verb == "create":
+        if a.verb in ("create","prepare"):
             create(a)
         else:
             data = native("inspect", a.kxs)
