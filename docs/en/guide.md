@@ -37,6 +37,8 @@ With fractional stitches, the review image has twice the dimensions of the grid 
 
 For ordinary input, alpha below 128 is blank. Opaque white is a color. Add `--preset ink-wash` only for light paper backgrounds. It removes pale low-saturation pixels, deepens dark neutrals and removes isolated specks. Inspect fine lines and white highlights. CIEDE2000 is the default for pixel matching. `--metric cie76` uses Euclidean Lab for that step, including comparisons with earlier designs. Use the same palette for a controlled comparison.
 
+Before resizing, samples below alpha 128 become transparent. The cutoff applies again after resampling. Convert 16-bit PNG or TIFF input explicitly to 8-bit sRGB before import. Both commands reject an empty base after cleanup. A requested half must match a single color before simplification. Protected cells stay unchanged. Edit files reject duplicate keys and Boolean dimensions.
+
 ## Rebuild and edit
 
 ```sh

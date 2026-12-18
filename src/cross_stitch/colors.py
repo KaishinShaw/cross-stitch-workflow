@@ -108,8 +108,21 @@ def clean(grid, w, h):
 
 
 def prepare(a, catalog):
-    with Image.open(a.image) as src:
-        image = ImageOps.exif_transpose(src).convert("RGBA")
+    # Pillow may already advertise RGBA for 16-bit PNGs. Read the original
+    # sample depth from IHDR before converting to the eight-bit DMC space.
+    with open(a.image, "rb") as stream:
+        header = stream.read(25)
+        stream.seek(0)
+        with Image.open(stream) as src:
+            if (
+                (src.format == "PNG" and header[24] == 16)
+                or (src.format == "TIFF" and max(src.tag_v2.get(258, (8,))) == 16)
+                or src.mode.startswith("I;16")
+            ):
+                raise ValueError(
+                    f"{a.image}: 16-bit {src.format} requires explicit conversion to 8-bit sRGB"
+                )
+            image = ImageOps.exif_transpose(src).convert("RGBA")
     scale = 2 if getattr(a, "fractionals", False) else 1
     w, h = image.size
     if a.width is not None or a.height is not None:
@@ -124,6 +137,10 @@ def prepare(a, catalog):
     if a.exact_palette and ((w, h) != image.size or a.preset):
         raise ValueError("Cannot resize or remove paper in exact mode")
     if (w, h) != image.size:
+        # Remove discarded samples before Lanczos can spread them into ink.
+        image.putalpha(
+            image.getchannel("A").point(lambda alpha: 0 if alpha < 128 else alpha)
+        )
         image = image.resize((w, h), Image.Resampling.LANCZOS)
     ink = a.preset == "ink-wash"
     pixels = (
@@ -164,4 +181,8 @@ def prepare(a, catalog):
         if p not in lookup:
             raise ValueError(f"Not an exact DMC color at ({i % w},{i // w})")
     grid = [lookup[p] for p in src]
-    return w, h, clean(grid, w, h) if ink else grid
+    if ink:
+        grid = clean(grid, w, h)
+        if not any(grid):
+            raise ValueError("Image is empty after ink-wash cleanup. Check the preset")
+    return w, h, grid

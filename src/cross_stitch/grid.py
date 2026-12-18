@@ -7,11 +7,36 @@ from math import dist
 from .colors import lab
 
 
+def load_edits(path):
+    # Retain member pairs until the parent names are available for diagnostics.
+    class Members(list):
+        pass
+
+    def unpack(value, prefix):
+        if isinstance(value, Members):
+            result = {}
+            for name, child in value:
+                key = f"{prefix}.{name}"
+                if name in result:
+                    raise ValueError(f"Duplicate JSON key at {key}")
+                result[name] = unpack(child, key)
+            return result
+        if isinstance(value, list):
+            return [unpack(item, f"{prefix}[{i}]") for i, item in enumerate(value)]
+        return value
+
+    return unpack(
+        json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=Members), "edits"
+    )
+
+
 def validate(edits, w, h, catalog):
     if (
         not isinstance(edits, dict)
+        or type(edits.get("version")) is not int
         or edits.get("version") != 1
         or edits.get("size") != [w, h]
+        or any(type(n) is not int for n in edits["size"])
     ):
         raise ValueError(f"Expected edit version 1 and size [{w},{h}]")
     shapes = {"protect": 4, "halves": 4, "lines": 5, "knots": 3}
@@ -96,11 +121,7 @@ def simplify(cell, catalog):
 def pattern(a, w, h, grid, catalog):
     step = 2 if a.fractionals else 1
     width, height = w // step, h // step
-    edits = (
-        json.loads(a.edits.read_text(encoding="utf-8"))
-        if a.edits
-        else dict(version=1, size=[width, height])
-    )
+    edits = load_edits(a.edits) if a.edits else dict(version=1, size=[width, height])
     validate(edits, width, height, catalog)
     selected = {}
     for x, y, d, c in edits.get("halves", []):
@@ -121,7 +142,7 @@ def pattern(a, w, h, grid, catalog):
                 x < r and y < b and x + 2 > l and y + 2 > t
                 for l, t, r, b in edits.get("protect", [])
             )
-            if a.simplify and not protected:
+            if a.simplify and not protected and (x, y) not in selected:
                 cell = simplify(cell, catalog)
             parts = masks(cell)
             if (x, y) in selected:
