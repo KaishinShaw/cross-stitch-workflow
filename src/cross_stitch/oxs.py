@@ -141,87 +141,140 @@ def write(d, path):
     ET.ElementTree(root).write(path, encoding="UTF-8", xml_declaration=True)
 
 
+def _sections(root):
+    # Embroiderly consumes the palette before the stitches. Never search for
+    # palindex recursively: an object under a misspelled section is ignored.
+    children = {
+        "format": None,
+        "properties": None,
+        "palette": "palette_item",
+        "fullstitches": "stitch",
+        "backstitches": "backstitch",
+        "ornaments_inc_knots_and_beads": "object",
+        "partstitches": None,
+        "special_stitch_models": None,
+    }
+    if root.tag != "chart":
+        raise ValueError("Expected OXS chart")
+    sections = {}
+    for node in root:
+        name = node.tag
+        if name not in children or name in sections or "palindex" in node.attrib:
+            raise ValueError(f"Unsupported or duplicate OXS section {name}")
+        if (
+            children[name] in ("stitch", "object", "backstitch")
+            and "palette" not in sections
+        ):
+            raise ValueError(f"OXS palette must precede {name}")
+        for row in node:
+            if row.tag != children[name] or len(row):
+                raise ValueError(f"Unsupported OXS entry {row.tag} in {name}")
+        sections[name] = node
+    for name in (
+        "properties",
+        "palette",
+        "fullstitches",
+        "backstitches",
+        "ornaments_inc_knots_and_beads",
+    ):
+        if name not in sections:
+            raise ValueError(f"Missing OXS section {name}")
+    return sections
+
+
+def _palette(d, sections):
+    palette = sections["palette"]
+    expected = {f["code"]: f["hex"][1:].upper() for f in d["palette"]}
+    if len(palette) != len(expected) + 1 or sections["properties"].get(
+        "palettecount"
+    ) != str(len(expected)):
+        raise ValueError("OXS palette size mismatch")
+    codes = {}
+    for pos, item in enumerate(palette):
+        if item.get("index") != str(pos) or "palindex" in item.attrib:
+            raise ValueError(f"OXS palette index mismatch at {pos}")
+        if pos == 0:
+            continue
+        code = item.get("number", "").removeprefix("DMC ")
+        if code not in expected or expected.pop(code) != item.get("color", "").upper():
+            raise ValueError(f"OXS floss mismatch at palette index {pos}: {code}")
+        codes[str(pos)] = code
+    return codes
+
+
+def _line(x, y, u, v, c):
+    return ("line", *sorted(((x, y), (u, v))), c)
+
+
+def _decode(el, codes):
+    index = el.get("palindex")
+    if index not in codes:
+        raise ValueError(f"OXS {el.tag} has invalid palette index {index}")
+    code = codes[index]
+
+    def pos(attr):
+        raw = el.get(attr, "")
+        try:
+            n = 2 * float(raw)
+        except ValueError:
+            n = float("nan")
+        if not n.is_integer():
+            raise ValueError(f"OXS coordinate mismatch for {el.tag} {attr}={raw}")
+        return int(n)
+
+    kind = el.get("objecttype")
+    if el.tag == "stitch" and kind is None:
+        x, y, mask = pos("x"), pos("y"), 15
+    else:
+        x, y = pos("x1"), pos("y1")
+        if el.tag == "backstitch" and kind == "backstitch":
+            return _line(x, y, pos("x2"), pos("y2"), code)
+        if el.tag != "object":
+            raise ValueError(f"Unsupported OXS {el.tag} at {(x, y)}")
+        if kind == "knot":
+            return ("knot", x, y, code)
+        if kind == "tent" and el.get("direction") in ("1", "2"):
+            mask = 6 if el.get("direction") == "2" else 9
+        elif kind == "quarter" and el.get("petit") == "false":
+            mask = 1 << ((y % 2) * 2 + x % 2)
+            x -= x % 2
+            y -= y % 2
+        else:
+            raise ValueError(f"OXS unsupported object {kind} at {(x, y)}")
+    if x % 2 or y % 2:
+        raise ValueError(f"OXS offset mismatch at {(x, y)}")
+    return ("stitch", x // 2, y // 2, mask, code)
+
+
 def compare(d, path):
-    # Independent decoder: compare multisets of colored corners, including duplicates.
-    root = ET.parse(path).getroot()
-    if (
-        root.tag != "chart"
-        or root.find("partstitches/*") is not None
-        or root.find("special_stitch_models/*") is not None
+    sections = _sections(ET.parse(path).getroot())
+    prop = sections["properties"]
+    if prop.get("oxsversion") != "1.0":
+        raise ValueError("Expected OXS 1.0")
+    for key, value in (
+        ("chartwidth", d["width"]),
+        ("chartheight", d["height"]),
+        ("stitchesperinch", int(d["ct"])),
     ):
-        raise ValueError("Unsupported OXS variant")
-    for section, tag in (
-        ("fullstitches", "stitch"),
-        ("backstitches", "backstitch"),
-        ("ornaments_inc_knots_and_beads", "object"),
-    ):
-        for node in root.findall(section + "/*"):
-            if node.tag != tag or "palindex" not in node.attrib:
-                raise ValueError(f"Unrecognized OXS entry in {section}")
-    prop = root.find("properties")
-    if prop is None or any(
-        prop.get(k) != str(n)
-        for k, n in (
-            ("chartwidth", d["width"]),
-            ("chartheight", d["height"]),
-            ("stitchesperinch", int(d["ct"])),
-        )
-    ):
-        raise ValueError("OXS size mismatch")
+        if prop.get(key) != str(value):
+            raise ValueError(f"OXS size mismatch for {key}")
     if prop.get("stitchesperinch_y", prop.get("stitchesperinch")) != str(int(d["ct"])):
         raise ValueError("OXS vertical count mismatch")
-    codes = {
-        i.get("index"): i.get("number", "").removeprefix("DMC ")
-        for i in root.findall("palette/palette_item")
-        if i.get("index") != "0"
-    }
-    if Counter(codes.values()) != Counter(f["code"] for f in d["palette"]):
-        raise ValueError("OXS floss mismatch")
-
-    def line(x, y, u, v, c):
-        return ("line", *sorted(((x, y), (u, v))), c)
-
+    codes = _palette(d, sections)
+    # OXS encodes a three-quarter stitch as a half plus one quarter.
+    # All other physical stitches must stay distinct, including opposite quarters.
     wanted = Counter(
-        ("cell", x, y, b, c)
+        ("stitch", x, y, part, c)
         for x, y, m, c in d["stitches"]
-        for b in (1, 2, 4, 8)
-        if b & m
+        for part in THREE.get(m, (m,))
     )
-    wanted.update(line(*r) for r in d["lines"])
+    wanted.update(_line(*r) for r in d["lines"])
     wanted.update(("knot", *r) for r in d["knots"])
-    found = Counter()
-    for el in root.findall(".//*[@palindex]"):
-        c = codes.get(el.get("palindex"))
-
-        def pos(attr):
-            n = 2 * float(el.get(attr, "nan"))
-            if not n.is_integer():
-                raise ValueError(f"OXS coordinate mismatch {attr}")
-            return int(n)
-
-        if el.tag == "stitch":
-            x, y = pos("x"), pos("y")
-            bits = (1, 2, 4, 8)
-        else:
-            x, y = pos("x1"), pos("y1")
-            kind = el.get("objecttype")
-            if kind == "backstitch":
-                found[line(x, y, pos("x2"), pos("y2"), c)] += 1
-                continue
-            if kind == "knot":
-                found["knot", x, y, c] += 1
-                continue
-            if kind == "tent" and el.get("direction") in ("1", "2"):
-                bits = (2, 4) if el.get("direction") == "2" else (1, 8)
-            elif kind == "quarter" and el.get("petit") == "false":
-                bits = (1 << ((y % 2) * 2 + x % 2),)
-                x -= x % 2
-                y -= y % 2
-            else:
-                raise ValueError(f"OXS unsupported object at {(x, y)}")
-        if x % 2 or y % 2:
-            raise ValueError(f"OXS offset mismatch at {(x, y)}")
-        found.update(("cell", x // 2, y // 2, b, c) for b in bits)
+    found = Counter(
+        _decode(el, codes)
+        for name in ("fullstitches", "backstitches", "ornaments_inc_knots_and_beads")
+        for el in sections[name]
+    )
     if found != wanted:
         raise ValueError(
             f"OXS mismatch: missing {list(wanted - found)[:3]}, extra {list(found - wanted)[:3]}"
