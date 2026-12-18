@@ -3,6 +3,7 @@
 from collections import defaultdict
 from dataclasses import dataclass
 from itertools import groupby
+from math import gcd
 
 from .oxs import CORNERS, THREE
 
@@ -86,3 +87,26 @@ def panel(d, xs, ys):
         (r for r in cells if (r[0], r[1]) in marks), key=lambda r: (r[1], r[0])
     )
     return Panel(cells, lines, knots, marks, details)
+
+
+def overlapping_segments(lines):
+    """Identify nonzero same-thread overlaps, keeping original direction and order."""
+    groups = defaultdict(list)
+    for i, (x, y, u, v, code) in enumerate(lines):
+        dx, dy = u - x, v - y
+        length = gcd(dx, dy)
+        if dx < 0 or (not dx and dy < 0):
+            length = -length
+        dx, dy = dx // length, dy // length
+        # Same primitive direction and signed offset identify one infinite line.
+        start, end = sorted((x, u) if dx else (y, v))
+        groups[code, dx, dy, dx * y - dy * x].append((start, end, i))
+    flagged = set()
+    for intervals in groups.values():
+        reach = None
+        for left, right, i in sorted(intervals):
+            if reach is not None and left < reach[0]:
+                flagged.update((i, reach[1]))
+            if reach is None or right > reach[0]:
+                reach = (right, i)
+    return [tuple(lines[i]) for i in sorted(flagged)]

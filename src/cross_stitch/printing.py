@@ -26,7 +26,7 @@ from PyQt6.QtGui import (
     QPen,
 )
 
-from .layers import panel, stitch_name
+from .layers import ROWS, overlapping_segments, panel, stitch_name
 from .oxs import CORNERS
 from .thread import KINDS, which
 
@@ -106,6 +106,12 @@ class Chart:
                 )
                 if first <= len(self.layers):
                     self.ranges[col, row] = (first, len(self.layers))
+        # Append a global index only after assigning every original sheet number.
+        pairs = overlapping_segments(d["lines"])
+        self.pair_pages = {
+            line: len(self.layers) + 1 + i // ROWS for i, line in enumerate(pairs)
+        }
+        self.pair_rows = list(enumerate(pairs, 1))
         self.line_ids = list(dict.fromkeys(r[-1] for r in d["lines"]))
         if len(self.line_ids) > len(LINES):
             raise ValueError("Too many backstitch colors to distinguish on paper")
@@ -159,7 +165,7 @@ class Chart:
             p.strokePath(self.glyphs[c], QPen(QColor(col), max(0.065, f["line_width"])))
         p.restore()
 
-    def page(self, n, section):
+    def page(self, n, section, *, pairs=False):
         if n > 1 and not self.writer.newPage():
             raise OSError("Cannot add page")
         # Thread-cross mark
@@ -196,6 +202,11 @@ class Chart:
             1300,
             68,
             self.t(
+                "Print at 100%  ·  A4  ·  Use the listed coordinates",
+                "A4 原尺寸打印  ·  缩放 100%  ·  按表中坐标绣制",
+            )
+            if pairs
+            else self.t(
                 "Print at 100%  ·  A4  ·  4 mm per cell",
                 "A4 原尺寸打印  ·  缩放 100%  ·  每格 4 毫米",
             ),
@@ -443,6 +454,133 @@ class Chart:
                     j == 0,
                 )
 
+    def pair_page(self, n, records):
+        self.page(n, self.t("BACKSTITCH PAIRS", "重叠回针明细"), pairs=True)
+        self.label(
+            130,
+            222,
+            1840,
+            98,
+            self.t("Work each segment once", "按起终点配对，每段各绣一次"),
+            46,
+            bold=True,
+        )
+        self.label(
+            130,
+            337,
+            1840,
+            60,
+            self.t(
+                "Absolute (x, y) from grid line 0. Shared paths belong to both segments.",
+                "全图坐标从左上角网格线 0 起算，先横后纵。两段共用的部分按各段分别绣制。",
+            ),
+            30,
+            self.muted,
+        )
+        rows = [
+            self.t(
+                ["Ref", "Thread", "Start (x, y)", "End (x, y)", "Strands"],
+                ["索引", "线号", "起点 (x, y)", "终点 (x, y)", "股数"],
+            )
+        ]
+        for ref, (x, y, u, v, c) in records:
+            rows.append(
+                [
+                    f"L{ref}",
+                    f"DMC {c}",
+                    f"({x / 2:g}, {y / 2:g})",
+                    f"({u / 2:g}, {v / 2:g})",
+                    self.count_label(c, "back"),
+                ]
+            )
+        for j, values in enumerate(rows):
+            y = 440 + j * 101
+            if j == 0 or j % 2:
+                self.fill(130, y, 1840, 90, self.ink if not j else self.light)
+            for x, w, value in zip(
+                [165, 390, 725, 1190, 1660], [205, 320, 445, 445, 280], values
+            ):
+                self.label(
+                    x, y, w, 90, value, 33, "#ffffff" if not j else self.ink, not j
+                )
+
+        if len(self.pair_rows) == 2:
+            self.pair_diagram(records)
+
+    def pair_diagram(self, records):
+        """For a single ambiguous pair, show both paths on identical axes."""
+        xs = [v for _, r in records for v in (r[0], r[2])]
+        ys = [v for _, r in records for v in (r[1], r[3])]
+        span = max(max(xs) - min(xs), max(ys) - min(ys))
+        if span > 30:
+            return
+        unit = min(100, 750 / span)
+        mx, my = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+        for left, (ref, (x, y, u, v, c)) in zip((130, 1070), records):
+            self.fill(left, 940, 900, 900, self.light)
+            self.label(
+                left, 840, 900, 80, f"L{ref}   /   DMC {c}", 38, self.ink, True, MID
+            )
+            px, py = left + 450 - mx * unit, 1390 - my * unit
+            for a in range(
+                math.ceil((left - px) / unit), math.floor((left + 900 - px) / unit) + 1
+            ):
+                offset = px + a * unit
+                self.line(
+                    offset,
+                    940,
+                    offset,
+                    1840,
+                    self.rule,
+                    1.5,
+                    SOLID if a % 2 == 0 else Qt.PenStyle.DotLine,
+                )
+            for b in range(
+                math.ceil((940 - py) / unit), math.floor((1840 - py) / unit) + 1
+            ):
+                offset = py + b * unit
+                self.line(
+                    left,
+                    offset,
+                    left + 900,
+                    offset,
+                    self.rule,
+                    1.5,
+                    SOLID if b % 2 == 0 else Qt.PenStyle.DotLine,
+                )
+            start = QPointF(px + x * unit, py + y * unit)
+            end = QPointF(px + u * unit, py + v * unit)
+            self.line(start.x(), start.y(), end.x(), end.y(), self.ink, 10)
+            self.p.setPen(QPen(QColor(self.ink), 4))
+            for point, fill in ((start, "#ffffff"), (end, self.ink)):
+                self.p.setBrush(QColor(fill))
+                self.p.drawEllipse(point, 12, 12)
+        self.label(
+            130,
+            1910,
+            1840,
+            78,
+            self.t(
+                "Enlarged views at the same scale. Open circle = start. Filled circle = end.",
+                "同尺度放大图。空心圆为起点，实心圆为终点。",
+            ),
+            36,
+            self.ink,
+            True,
+        )
+        self.label(
+            130,
+            2020,
+            1840,
+            78,
+            self.t(
+                "Solid grid lines mark whole cells. Dotted lines mark half cells. Follow the coordinates above.",
+                "实线为整格网格，点线为半格。按上表的全图坐标落针。",
+            ),
+            32,
+            self.muted,
+        )
+
     def tile_id(self, col, row):
         letters = ""
         index = row + 1
@@ -486,9 +624,12 @@ class Chart:
         p = self.p
         p.save()
         p.translate((2100 - w) / 2, 360)
+        # Solid fills can obscure the gray underlay. Keep a margin marker.
         if row:
+            self.fill(-9, 0, 6, 40 * o, self.accent)
             self.fill(0, 0, w, 40 * o, "#e2e2e2")
         if col:
+            self.fill(0, -9, 40 * o, 6, self.accent)
             self.fill(0, 0, 40 * o, h, "#e2e2e2")
         cells = sheet.cells if layer in ("base", "main") else ()
         for x, y, m, c in cells:
@@ -626,6 +767,18 @@ class Chart:
                 "  See E references in the stitch details.",
                 "  特殊格以分层附件的 E 编号明细为准。",
             )
+        if layer in ("main", "back") and self.pair_pages:
+            refs = {
+                self.pair_pages[tuple(line)]
+                for line in sheet.lines
+                if (not code or line[-1] == code) and tuple(line) in self.pair_pages
+            }
+            if refs:
+                pages = str(min(refs)) if len(refs) == 1 else f"{min(refs)}-{max(refs)}"
+                note += self.t(
+                    f"  Pairs p. {pages} (Layers)",
+                    f"  重叠回针见分层附件第 {pages} 页。",
+                )
         self.label(130, 2660, 1380, 58, note, 28, self.muted)
         if layer == "main" and (col, row) in self.ranges:
             first, last = self.ranges[col, row]
@@ -662,9 +815,14 @@ class Chart:
             self.p.setRenderHint(QPainter.RenderHint.Antialiasing)
             self.p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
             if layers:
-                self.total = len(self.layers)
+                self.total = len(self.layers) + math.ceil(len(self.pair_rows) / ROWS)
                 for n, (col, row, kind, code) in enumerate(self.layers, 1):
                     self.tile(col, row, o, n, kind, code)
+                for start in range(0, len(self.pair_rows), ROWS):
+                    self.pair_page(
+                        len(self.layers) + 1 + start // ROWS,
+                        self.pair_rows[start : start + ROWS],
+                    )
             else:
                 self.cover()
                 for k in range(self.key_pages):

@@ -201,3 +201,89 @@ class Layers(Workspace):
         cells += [[9, 0, m, "310"] for m in [1, 8]]
         p = panel(dict(stitches=cells, lines=[], knots=[]), (0, 10), (0, 1))
         self.assertEqual([len(v) for k, v in p.sheets() if k == "details"], [19, 2])
+
+    def test_overlaps_append_unique_pairs_after_existing_sheets(self):
+        image = Image.new("RGB", (80, 12), "white")
+        self.make(
+            image,
+            lines=[[70, 9, 80, 9, "310"], [85, 9, 79, 9, "310"], [42, 9, 70, 9, "310"]],
+            strands={"310": {"back": 2}},
+        )
+        out = self.export(self.path / "paired", "2x1")
+        for mode in ("color", "bw"):
+            main = pages(out / f"sample-{mode}.pdf")
+            layers = pages(out / f"sample-{mode}-layers.pdf")
+            self.assertEqual(len(main), 4)
+            self.assertEqual(len(layers), 5)
+            self.assertIn("BASE", layers[0])
+            self.assertIn("BACKSTITCH", layers[1])
+            self.assertIn("BASE", layers[2])
+            self.assertIn("BACKSTITCH", layers[3])
+            for text in (main[2], main[3], layers[1], layers[3]):
+                self.assertIn("Pairs p. 5", " ".join(text.split()))
+            details = " ".join(layers[4].split())
+            self.assertNotIn("4 mm per cell", details)
+            self.assertIn("L1 DMC 310 (35, 4.5) (40, 4.5) 2 strands", details)
+            self.assertIn("L2 DMC 310 (42.5, 4.5) (39.5, 4.5) 2 strands", details)
+            self.assertNotIn("L3", details)
+            self.assertNotIn("(21, 4.5)", details)
+            # Verify table ink at the first record and a blank, unused third row.
+            extra = out / f"sample-{mode}-layers.pdf"
+            self.assertLess(
+                self.raster(extra, 5, (155, 542, 340, 630)).getextrema()[0], 125
+            )
+            self.assertGreater(
+                self.raster(extra, 5, (155, 748, 340, 825)).getextrema()[0], 200
+            )
+        mat = json.loads((out / "sample-floss.json").read_text())
+        self.assertEqual(mat["colors"][1]["counts"], {"back": 3})
+
+    def test_shared_ends_and_crossings_are_not_repeated_segments(self):
+        self.make(
+            Image.new("RGB", (10, 10), "white"),
+            lines=[
+                [0, 0, 5, 5, "310"],
+                [5, 5, 10, 10, "310"],
+                [10, 0, 0, 10, "310"],
+                [0, 0, 8, 8, "01"],
+                [0, 10, 8, 18, "310"],
+                [14, 1, 14, 14, "310"],
+                [14, 20, 14, 14, "310"],
+            ],
+        )
+        out = self.export(self.path / "no-pairs")
+        self.assertEqual(len(pages(out / "sample-bw-layers.pdf")), 3)
+
+    def test_reversed_vertical_and_diagonal_pairs_paginate_once(self):
+        lines = [[0, 0, 10, 10, "310"], [12, 12, 9, 9, "310"]]
+        for x in range(1, 11):
+            lines.extend([[x, 0, x, 8, "310"], [x, 12, x, 1, "310"]])
+        self.make(Image.new("RGB", (10, 10), "white"), lines=lines)
+        out = self.export(self.path / "many-pairs")
+        sheets = pages(out / "sample-bw-layers.pdf")
+        self.assertEqual(len(sheets), 4)
+        self.assertIn("L20", sheets[2])
+        self.assertNotIn("L21", sheets[2])
+        self.assertIn("L22", sheets[3])
+        self.assertIn("Pairs p. 3-4", " ".join(sheets[1].split()))
+
+    def test_full_color_repeat_has_a_margin_marker(self):
+        self.make(Image.new("RGB", (80, 4), (0, 0, 0)))
+        main = self.export(self.path / "repeat", "2x1") / "sample-color.pdf"
+        # The second grid starts at (210,360), with three repeated 40-unit cells.
+        for x, marked in [(260, True), (375, False)]:
+            box = (x, 352, x + 10, 356)
+            minimum = self.raster(main, 4, box).getextrema()[0]
+            self.assertEqual(minimum < 150, marked)
+
+    def test_pair_diagram_preserves_each_direction_on_one_scale(self):
+        self.make(
+            Image.new("RGB", (12, 6), "white"),
+            lines=[[2, 5, 12, 5, "310"], [17, 5, 11, 5, "310"]],
+        )
+        page = self.export(self.path / "zoom") / "sample-bw-layers.pdf"
+        # Span 15 half cells, centered at 9.5. Left segment runs from
+        # x=205 to 705, right segment from 1895 back to 1595.
+        for x, visible in [(305, True), (845, False), (1305, False), (1795, True)]:
+            crop = self.raster(page, 3, (x, 1387, x + 10, 1393))
+            self.assertEqual(crop.getextrema()[0] < 115, visible)

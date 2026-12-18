@@ -104,3 +104,7 @@ Automatic selection still uses CIEDE2000 to choose DMC candidates. The metric op
 ### Strand notes and thread identifiers
 
 Each read checks DMC numbers and RGB values against the pinned chart. Review conflicts in the editor. The contiguous DMC assignments directly below CSW/1 are generated text. Put personal notes before the marker or after a blank line. Conflicting assignments and duplicate metadata keys stop the operation even with `--use-gui-strands`.
+
+### Overlapping outlines
+
+A short margin bar marks repeated rows and columns even over solid colors. If same-color segments overlap along a line, the relevant main tiles and outline layers refer to **Pairs** pages at the end of the layer PDF. Match the listed start and end coordinates, measured from the top left grid line (0, 0). Work each listed segment once. The shared part receives both passes. Merely touching or crossing does not create a pair. For a single local pair, enlarged diagrams distinguish starts (open circles) from ends (filled circles). The main tiles remain at 4 mm per cell. Enlargements are for reading the paths only.
