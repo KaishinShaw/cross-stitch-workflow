@@ -23,13 +23,21 @@ BUILD = Path(
 SHARE = BUILD / "share"
 
 
+def require_build_file(path):
+    if not path.is_file():
+        raise ValueError(
+            f"Missing {path.name}. Run docker/check in the source tree or set CSW_BUILD to the built directory"
+        )
+    return path
+
+
 def check_resources():
     resources = {
         "symbols/kxstitch.sym": "4f48290242045d9942f203238f0c086939e5aa32a209da633edceaa9dc813fb8",
         "schemes/dmc.xml": "c733f9efd791b78264d64229ab4a944ee72745340cc0d094023fc149e2555311",
     }
     for name, digest in resources.items():
-        path = SHARE / "kxstitch" / name
+        path = require_build_file(SHARE / "kxstitch" / name)
         if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
             raise ValueError(
                 f"Unexpected resource {name}, rebuild with the pinned upstream"
@@ -60,7 +68,7 @@ def native(command, path, data=None):
             QT_QPA_PLATFORM="offscreen",
         )
         result = subprocess.run(
-            [BUILD / "bin/csw-native", command, path],
+            [require_build_file(BUILD / "bin/csw-native"), command, path],
             input=json.dumps(data),
             capture_output=True,
             text=True,

@@ -12,13 +12,21 @@ class Lab(ct.Structure):
     _fields_ = [(k, ct.c_double) for k in "Lab"]
 
 
-_de = ct.CDLL("liblcms2.so.2").cmsCIE2000DeltaE
-_de.argtypes = [ct.POINTER(Lab)] * 2 + [ct.c_double] * 3
-_de.restype = ct.c_double
+@lru_cache(maxsize=1)
+def _ciede2000():
+    try:
+        fn = ct.CDLL("liblcms2.so.2").cmsCIE2000DeltaE
+    except (OSError, AttributeError) as e:
+        raise ValueError(
+            "CIEDE2000 requires Little CMS 2 (liblcms2.so.2). Install liblcms2-2"
+        ) from e
+    fn.argtypes = [ct.POINTER(Lab)] * 2 + [ct.c_double] * 3
+    fn.restype = ct.c_double
+    return fn
 
 
 def delta(a, b):
-    return _de(Lab(*a), Lab(*b), 1, 1, 1)
+    return _ciede2000()(Lab(*a), Lab(*b), 1, 1, 1)
 
 
 @lru_cache(maxsize=65536)
@@ -53,11 +61,12 @@ def choose(catalog, samples, n):
             tuple(flat[i * 3 : i * 3 + 3])
             for count, i in sorted(indexed.getcolors(), reverse=True)
         ]
+    distance = _ciede2000()
     pool = {key: Lab(*lab(p)) for key, p in catalog.items()}
     result = []
     for rgb in centers:
         target = Lab(*lab(rgb))
-        key = min(pool, key=lambda k: _de(target, pool[k], 1, 1, 1))
+        key = min(pool, key=lambda k: distance(target, pool[k], 1, 1, 1))
         result.append(key)
         del pool[key]
     return result
@@ -138,6 +147,8 @@ def prepare(a, catalog):
     if a.exact_palette:
         lookup = {v: k for k, v in catalog.items()}
     else:
+        if a.metric != "cie76":
+            distance = _ciede2000()
         labs = {c: Lab(*lab(catalog[c])) for c in choices}
         lookup = {}
         for p in set(src) - {None}:
@@ -147,7 +158,7 @@ def prepare(a, catalog):
                     choices, key=lambda c: math.dist(lab(p), lab(catalog[c]))
                 )
             else:
-                lookup[p] = min(choices, key=lambda c: _de(val, labs[c], 1, 1, 1))
+                lookup[p] = min(choices, key=lambda c: distance(val, labs[c], 1, 1, 1))
     lookup[None] = None
     for i, p in enumerate(src):
         if p not in lookup:
