@@ -12,7 +12,8 @@ from xml.etree import ElementTree as ET
 
 from PIL import Image
 
-from . import colors
+from . import colors, oxs
+from .oxs import validate_pattern
 from .grid import pattern
 
 BUILD = Path(
@@ -83,6 +84,21 @@ def create(a):
     native("create", a.output, pattern(a, w, h, grid, catalog))
 
 
+def export(a, d):
+    if not a.oxs:
+        raise ValueError("Choose an export format")
+    if a.out.exists() and (not a.out.is_dir() or any(a.out.iterdir())):
+        raise ValueError("Use a new or empty output directory")
+    a.out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=a.out.parent) as folder:
+        directory = Path(folder)
+        if a.oxs:
+            path = directory / (a.kxs.stem + ".oxs")
+            oxs.write(d, path)
+            oxs.compare(d, path)
+        directory.replace(a.out)
+
+
 def main():
     parser = argparse.ArgumentParser(prog="cross-stitch")
     verbs = parser.add_subparsers(dest="verb", required=True)
@@ -109,6 +125,11 @@ def main():
     check = verbs.add_parser("inspect")
     check.add_argument("kxs", type=Path)
     check.add_argument("--json", action="store_true")
+    check.add_argument("--compare-oxs", type=Path)
+    save = verbs.add_parser("export")
+    save.add_argument("kxs", type=Path)
+    save.add_argument("--oxs", action="store_true")
+    save.add_argument("--out", type=Path, required=True)
     a = parser.parse_args()
     try:
         check_resources()
@@ -116,6 +137,11 @@ def main():
             create(a)
         else:
             data = native("inspect", a.kxs)
+            validate_pattern(data)
+            if a.verb == "export":
+                return export(a, data)
+            if a.compare_oxs:
+                oxs.compare(data, a.compare_oxs)
             print(
                 json.dumps(data)
                 if a.json
