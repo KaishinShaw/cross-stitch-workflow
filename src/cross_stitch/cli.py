@@ -14,6 +14,7 @@ from PIL import Image
 
 from . import __version__, colors, oxs, thread
 from .grid import pattern
+from .master import read_settings
 from .oxs import validate_pattern
 
 BUILD = Path(
@@ -165,6 +166,7 @@ def main():
             create(a)
         else:
             data = native("inspect", a.kxs)
+            read_settings(data)
             validate_pattern(data)
             if a.verb == "export":
                 return export(a, data)

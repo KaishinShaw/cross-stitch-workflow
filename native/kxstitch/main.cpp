@@ -121,18 +121,21 @@ static QJsonObject inspect(Document &doc) {
     require(!rules.isNull() || !notes.contains("CSW/1"), "Missing strand rules");
     double ct = doc.property("horizontalClothCount").toDouble();
     require(ct == doc.property("verticalClothCount").toDouble(), "Unsupported unequal cloth counts");
-    if (doc.property("clothCountUnits").toInt() == Configuration::EnumEditor_ClothCountUnits::Centimeters)
-        ct *= 2.54;
-    return {{"width", grid.width()},
-            {"height", grid.height()},
-            {"ct", ct},
-            {"instructions", notes},
-            {"strands", rules.object()},
-            {"lines", lines},
-            {"knots", knots},
-            {"title", doc.property("title").toString()},
-            {"palette", colors},
-            {"stitches", stitches}};
+    QJsonObject data{{"width", grid.width()},
+                     {"height", grid.height()},
+                     {"ct", ct},
+                     {"instructions", notes},
+                     {"strands", rules.object()},
+                     {"lines", lines},
+                     {"knots", knots},
+                     {"title", doc.property("title").toString()},
+                     {"palette", colors},
+                     {"stitches", stitches}};
+    if (doc.property("clothCountUnits").toInt() == Configuration::EnumEditor_ClothCountUnits::Centimeters) {
+        data.insert("source_per_cm", ct);
+        data.insert("ct", ct * 2.54);
+    }
+    return data;
 }
 
 int main(int argc, char **argv) {
