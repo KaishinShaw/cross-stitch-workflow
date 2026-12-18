@@ -84,3 +84,57 @@ class Exchange(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, "palette|index|floss"),
             ):
                 self.check(xml, 9)
+
+    def test_implicit_and_explicit_blends_are_unsupported(self):
+        base = 'number="DMC 310" color="000000"'
+        for row in [
+            base + ' name="DMC 310[+]DMC 666" blendcolor="E31D42"/>',
+            base + '><blend number="DMC 666"/></palette_item>',
+            'number="310" color="000000"/>',
+        ]:
+            with (
+                self.subTest(row=row),
+                self.assertRaisesRegex(ValueError, "Unsupported OXS.*palette"),
+            ):
+                self.check(SAMPLE.replace(base + "/>", row), 9)
+
+    def test_escaped_numeric_attributes_do_not_hide_lost_stitches(self):
+        for old, new in [
+            ('palindex="2"', 'palindex="&#50;"'),
+            ('x="0"', "x = '&#x30;'"),
+            ('x1="1"', 'x1="1_0e-1"'),
+            ('y="0"', 'y=" 0 "'),
+            ('x1="1"', 'x1="1.00000000000000001"'),
+            ('direction="1"', 'direction="&#49;"'),
+        ]:
+            with (
+                self.subTest(attr=new),
+                self.assertRaisesRegex(ValueError, "Unsupported OXS"),
+            ):
+                self.check(SAMPLE.replace(old, new), 9)
+        self.check(
+            SAMPLE.replace(
+                "<properties ",
+                '<properties charttitle="x &amp; y" instructions="A&#10;B" ',
+            ),
+            9,
+        )
+
+    def test_out_of_range_reader_dimension_is_rejected(self):
+        from cross_stitch.oxs import write
+
+        file = io.BytesIO()
+        data = dict(
+            width=65536,
+            height=1,
+            ct=14,
+            palette=[],
+            stitches=[],
+            knots=[],
+            lines=[],
+            instructions="",
+            title="large",
+        )
+        with self.assertRaisesRegex(ValueError, "65535"):
+            write(data, file)
+        self.assertEqual(file.getvalue(), b"")

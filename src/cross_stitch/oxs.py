@@ -1,6 +1,8 @@
 """OXS 1.0 exchange subset, following Embroiderly 0.8's writer."""
 
+import re
 from collections import Counter
+from pathlib import Path
 from xml.etree import ElementTree as ET
 
 from .grid import validate
@@ -46,7 +48,15 @@ def validate_pattern(d):
         occupied[x, y] = bits | m
 
 
+def _dimensions(d):
+    if not (1 <= d["width"] <= 65535 and 1 <= d["height"] <= 65535):
+        raise ValueError(
+            "Unsupported OXS dimensions: each side must be 1..65535 for Embroiderly"
+        )
+
+
 def write(d, path):
+    _dimensions(d)
     root = ET.Element("chart")
     ET.SubElement(root, "format")
     ct = str(int(d["ct"]))
@@ -89,7 +99,7 @@ def write(d, path):
     obj = ET.SubElement(root, "ornaments_inc_knots_and_beads")
 
     def coord(n):
-        return f"{n / 2:g}"
+        return str(n // 2) + (".5" if n % 2 else "")
 
     for x, y, m, c in d["stitches"]:
         for part in THREE.get(m, (m,)):
@@ -195,7 +205,16 @@ def _palette(d, sections):
             raise ValueError(f"OXS palette index mismatch at {pos}")
         if pos == 0:
             continue
-        code = item.get("number", "").removeprefix("DMC ")
+        number = item.get("number", "")
+        if (
+            not number.startswith("DMC ")
+            or "blendcolor" in item.attrib
+            or "[+]" in item.get("name", "")
+        ):
+            raise ValueError(
+                f"Unsupported OXS palette entry {pos}: expected one DMC thread"
+            )
+        code = number.removeprefix("DMC ")
         if code not in expected or expected.pop(code) != item.get("color", "").upper():
             raise ValueError(f"OXS floss mismatch at palette index {pos}: {code}")
         codes[str(pos)] = code
@@ -214,13 +233,10 @@ def _decode(el, codes):
 
     def pos(attr):
         raw = el.get(attr, "")
-        try:
-            n = 2 * float(raw)
-        except ValueError:
-            n = float("nan")
-        if not n.is_integer():
-            raise ValueError(f"OXS coordinate mismatch for {el.tag} {attr}={raw}")
-        return int(n)
+        if not re.fullmatch(r"(?:0|[1-9][0-9]{0,4})(?:\.5)?", raw):
+            raise ValueError(f"Unsupported OXS coordinate for {el.tag} {attr}={raw}")
+        whole, _, half = raw.partition(".")
+        return 2 * int(whole) + bool(half)
 
     kind = el.get("objecttype")
     if el.tag == "stitch" and kind is None:
@@ -246,8 +262,47 @@ def _decode(el, codes):
     return ("stitch", x // 2, y // 2, mask, code)
 
 
+# The target reader consumes raw bytes for numeric attributes. ElementTree
+# expands references before we can distinguish e.g. a literal 2 from &#50;.
+_ATTRIBUTE = re.compile(r"""\s([\w:.-]+)\s*=\s*("[^"]*"|'[^']*')""")
+_LITERAL = {
+    "index",
+    "palindex",
+    "x",
+    "y",
+    "x1",
+    "y1",
+    "x2",
+    "y2",
+    "direction",
+    "objecttype",
+    "petit",
+    "number",
+    "color",
+    "palettecount",
+    "chartwidth",
+    "chartheight",
+    "stitchesperinch",
+    "stitchesperinch_y",
+    "oxsversion",
+}
+
+
+def _read_chart(path):
+    data = path.read() if hasattr(path, "read") else Path(path).read_bytes()
+    text = data.decode("utf-8-sig") if isinstance(data, bytes) else data
+    if "<!DOCTYPE" in text or "\x00" in text:
+        raise ValueError("Unsupported OXS encoding or DTD. Use UTF-8 without a DTD")
+    if "&" in text:
+        for name, quoted in _ATTRIBUTE.findall(text):
+            if name in _LITERAL and "&" in quoted:
+                raise ValueError(f"Unsupported OXS reference in {name}={quoted}")
+    return ET.fromstring(text)
+
+
 def compare(d, path):
-    sections = _sections(ET.parse(path).getroot())
+    _dimensions(d)
+    sections = _sections(_read_chart(path))
     prop = sections["properties"]
     if prop.get("oxsversion") != "1.0":
         raise ValueError("Expected OXS 1.0")

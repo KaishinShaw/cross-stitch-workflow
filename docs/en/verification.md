@@ -44,3 +44,9 @@ The initial Linux checks used the original KXStitch 3.0.0 executable with an iso
 * In separate copies of the diamond, change the 310 outline from two strands to one in Palette Manager, and replace 310 with 01 before clearing unused colors. Save and reopen. Check the conflict warning, the opt-in export, and omission of the deleted rule. Keep original masters.
 * Compare exported OXS with both re-exports from the reader. Check failure on misfiled objects, wrong indices, missing or repeated stitches and changed types. Use literal exchange examples independent of the writer.
 * Render both print styles. Verify the scale bar, repeated grid coordinates, true segment endpoints, legibility of white lines, unoccluded base symbols, knot centers, per-tile E references and thread totals. Layer sheets cover affected tiles only. A separate check simulates missing CMS and missing build resources.
+
+### OXS input limits
+
+The default profile follows the tested Embroiderly 0.8.0 representation. Use UTF-8 without a DTD, individual DMC threads, integer or .5 grid coordinates and dimensions up to 65535 per axis. Blends, missing DMC prefixes and character references in numerical attributes are unsupported. Normal text escaping in titles and notes is fine. Unsupported representations are reported separately from differences in decoded stitches. Check actual reader behavior by round-tripping the files.
+
+In the edited diamond, replace the first full-stitch palindex="2" with `palindex="&#50;"`. Expect an unsupported representation diagnostic. Removing a normal stitch instead should identify a missing stitch. Also check a blend with `[+]` in the name.
