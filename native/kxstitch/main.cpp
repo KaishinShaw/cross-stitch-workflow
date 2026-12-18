@@ -127,7 +127,8 @@ static QJsonObject inspect(Document &doc) {
                      {"height", grid.height()},
                      {"ct", ct},
                      {"instructions", notes},
-                     {"strands", rules.object()},
+                     // Send the source text so Python can still detect duplicate members.
+                     {"strands", raw.isValid() ? raw.toString() : QStringLiteral("{}")},
                      {"lines", lines},
                      {"knots", knots},
                      {"title", doc.property("title").toString()},

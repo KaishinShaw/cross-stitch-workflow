@@ -7,7 +7,7 @@ from math import dist
 from .colors import lab
 
 
-def load_edits(path):
+def unique_json(text, root):
     # Retain member pairs until the parent names are available for diagnostics.
     class Members(list):
         pass
@@ -25,9 +25,7 @@ def load_edits(path):
             return [unpack(item, f"{prefix}[{i}]") for i, item in enumerate(value)]
         return value
 
-    return unpack(
-        json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=Members), "edits"
-    )
+    return unpack(json.loads(text, object_pairs_hook=Members), root)
 
 
 def validate(edits, w, h, catalog):
@@ -121,7 +119,11 @@ def simplify(cell, catalog):
 def pattern(a, w, h, grid, catalog):
     step = 2 if a.fractionals else 1
     width, height = w // step, h // step
-    edits = load_edits(a.edits) if a.edits else dict(version=1, size=[width, height])
+    edits = (
+        unique_json(a.edits.read_text(encoding="utf-8"), "edits")
+        if a.edits
+        else dict(version=1, size=[width, height])
+    )
     validate(edits, width, height, catalog)
     selected = {}
     for x, y, d, c in edits.get("halves", []):

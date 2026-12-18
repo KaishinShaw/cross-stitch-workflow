@@ -100,3 +100,7 @@ The complete chart retains its page numbering. For each printed style with backs
 This is a source distribution. Installing only the Python package leaves the native program and its data unbuilt. Use `docker/check` or point `CSW_BUILD` to an existing build containing `bin/csw-native` and `share/kxstitch`. Little CMS 2 is loaded on demand for CIEDE2000. The native binary can also require it through ImageMagick. Version queries and exact PNG preparation avoid the Python CMS binding.
 
 Automatic selection still uses CIEDE2000 to choose DMC candidates. The metric option controls the final pixel assignment. Use an explicit palette to compare metrics. The OXS comparison now checks separate stitch types, required sections and ordered palette indices, including RGB values. Files that passed an older corner-only comparison may fail. A three-quarter and its documented half-plus-quarter representation are equivalent in this exchange profile.
+
+### Strand notes and thread identifiers
+
+Each read checks DMC numbers and RGB values against the pinned chart. Review conflicts in the editor. The contiguous DMC assignments directly below CSW/1 are generated text. Put personal notes before the marker or after a blank line. Conflicting assignments and duplicate metadata keys stop the operation even with `--use-gui-strands`.

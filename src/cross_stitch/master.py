@@ -4,7 +4,7 @@ import math
 import re
 import sys
 
-from .grid import validate_rules
+from .grid import unique_json, validate_rules
 
 
 def read_settings(data, catalog, use_gui_strands):
@@ -23,8 +23,18 @@ def read_settings(data, catalog, use_gui_strands):
         data["ct"] = ct
         print(f"cross-stitch: {cm:g}/cm = {exact:g} CT, using {ct} CT", file=sys.stderr)
 
-    rules = data["strands"]
+    rules = data["strands"] = unique_json(data["strands"], "strands")
     validate_rules(rules, catalog)
+    prefix, suffix = note_parts(data["instructions"], rules, catalog)
+    for floss in data["palette"]:
+        code = floss["code"]
+        if code not in catalog:
+            raise ValueError(f"Unknown DMC {code} in KXS palette")
+        expected = "#%02x%02x%02x" % catalog[code]
+        if floss["hex"].lower() != expected:
+            raise ValueError(
+                f"DMC {code} RGB conflict: KXS {floss['hex']}, expected {expected}"
+            )
     codes = {f["code"] for f in data["palette"]}
     stale = rules.keys() - codes
     if stale:
@@ -56,22 +66,28 @@ def read_settings(data, catalog, use_gui_strands):
                 rule[kind] = gui
                 updated = True
     if updated:
-        data["instructions"] = updated_notes(data["instructions"], rules)
+        entries = [
+            f"{c} {kind}={n}" for c, rule in rules.items() for kind, n in rule.items()
+        ]
+        data["instructions"] = "\n".join(prefix + entries + suffix)
 
 
-def updated_notes(notes, rules):
-    # Regenerate the machine-owned lines only. Keep any free-form editor notes.
+def note_parts(notes, rules, catalog):
+    """Only the contiguous DMC assignments after CSW/1 are managed."""
     lines = notes.split("\n")
-    marker = "CSW/1"
-    if marker not in lines:
-        lines.append(marker)
-    start = lines.index(marker) + 1
-    rest = [
-        line
-        for line in lines[start:]
-        if not re.fullmatch(r"\S+ (?:normal|back|half|knot)=\d+", line)
-    ]
-    entries = [
-        f"{c} {kind}={n}" for c, rule in rules.items() for kind, n in rule.items()
-    ]
-    return "\n".join(lines[:start] + entries + rest)
+    if "CSW/1" not in lines:
+        return lines + ["CSW/1"], []
+    start = lines.index("CSW/1") + 1
+    end = start
+    for line in lines[start:]:
+        match = re.fullmatch(r"(\S+) (normal|back|half|knot)=(\d+)", line)
+        if not match or match[1] not in catalog:
+            break
+        code, kind, value = match.groups()
+        stored = rules.get(code, {}).get(kind)
+        if stored != int(value):
+            raise ValueError(
+                f"Strand conflict for DMC {code} {kind}: CSW/1 says {value}, metadata {stored}"
+            )
+        end += 1
+    return lines[:start], lines[end:]

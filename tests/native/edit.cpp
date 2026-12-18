@@ -23,6 +23,11 @@ int main(int argc, char **argv) {
         doc.setProperty("clothCountUnits", int(Configuration::EnumEditor_ClothCountUnits::Centimeters));
         doc.setProperty("horizontalClothCount", args[4].toDouble());
         doc.setProperty("verticalClothCount", args[5].toDouble());
+    } else if (args[3] == "rename" && args.size() == 6) {
+        for (auto f : doc.pattern()->palette().flosses()) {
+            if (f->flossName() == args[4])
+                f->setFlossName(args[5]);
+        }
     } else if (args[3] == "metadata") {
         doc.setProperty("csw.strands.v1", args[4]);
     } else if (args[3] == "notes") {

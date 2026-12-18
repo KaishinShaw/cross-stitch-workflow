@@ -136,3 +136,59 @@ class Edits(Workspace):
         self.edit("strands", "310", "0", "1")
         err = self.run_cli("inspect", self.edited, "--use-gui-strands", ok=False)
         self.assertIn("310", err)
+
+    def test_notes_disagree_with_incomplete_or_changed_rules(self):
+        for raw in ("{}", '{"B5200":{"half":2,"knot":1},"310":{"back":2}}'):
+            with self.subTest(raw=raw):
+                self.edit("metadata", raw)
+                out = self.path / ("missing" if raw == "{}" else "changed")
+                msg = self.run_cli(
+                    "export",
+                    self.edited,
+                    "--use-gui-strands",
+                    "--floss",
+                    "--oxs",
+                    "--out",
+                    out,
+                    ok=False,
+                )
+                self.assertIn("B5200", msg)
+                self.assertIn("half", msg)
+                self.assertIn("CSW/1", msg)
+                self.assertFalse(out.exists())
+
+    def test_duplicate_hidden_rule_is_not_silently_replaced(self):
+        self.edit("metadata", '{"B5200":{"half":4,"half":1,"knot":1},"310":{"back":2}}')
+        msg = self.run_cli("inspect", self.edited, "--use-gui-strands", ok=False)
+        self.assertIn("B5200.half", msg)
+
+    def test_only_regenerate_managed_block(self):
+        suffix = "\n\nBorder back=3\nred knot=4\n请保留\n310 back=5\n"
+        self.edit("notes", self.inspect()["instructions"] + suffix)
+        self.edited.replace(self.file)
+        self.edit("strands", "310", "3", "1")
+        before = self.edited.read_bytes()
+        out = self.path / "custom"
+        self.run_cli("export", self.edited, "--use-gui-strands", "--oxs", "--out", out)
+        notes = ET.parse(out / "edited.oxs").find("properties").get("instructions")
+        self.assertTrue(notes.endswith(suffix), notes)
+        self.assertIn("310 back=1", notes)
+        self.assertEqual(before, self.edited.read_bytes())
+
+    def test_dmc_code_and_rgb_checked_even_without_explicit_rules(self):
+        for code in ("XX", "02"):
+            with self.subTest(code=code):
+                self.edit("rename", "01", code)
+                out = self.path / code
+                msg = self.run_cli(
+                    "export",
+                    self.edited,
+                    "--use-gui-strands",
+                    "--floss",
+                    "--out",
+                    out,
+                    ok=False,
+                )
+                self.assertIn("DMC", msg)
+                self.assertIn(code, msg)
+                self.assertFalse(out.exists())
