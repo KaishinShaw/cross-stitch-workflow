@@ -1,0 +1,14 @@
+name: Linux
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: docker build -t csw-test:26.04 - < docker/Dockerfile
+      - run: git archive HEAD | docker run --rm -i csw-test:26.04 sh -ec 'tar xf - && docker/check'
