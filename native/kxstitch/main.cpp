@@ -2,6 +2,7 @@
 #include "Document.h"
 #include "FlossScheme.h"
 #include "SchemeManager.h"
+#include "Symbol.h"
 #include "SymbolLibrary.h"
 #include "SymbolManager.h"
 #include <KLocalizedString>
@@ -82,9 +83,20 @@ static QJsonObject inspect(Document &doc) {
     auto &grid = doc.pattern()->stitches();
     auto &pal = doc.pattern()->palette();
     QJsonArray colors, stitches;
+    auto *lib = SymbolManager::library(pal.symbolLibrary());
+    require(lib && pal.schemeName() == "DMC" && pal.symbolLibrary() == "kxstitch",
+            "Expected DMC and kxstitch symbols");
     for (auto f : pal.flosses()) {
+        auto sym = lib->symbol(f->stitchSymbol());
+        QByteArray bytes;
+        QDataStream pathStream(&bytes, QIODevice::WriteOnly);
+        pathStream.setVersion(QDataStream::Qt_6_0);
+        pathStream << sym.path();
         colors.append(QJsonObject{{"code", f->flossName()},
                                   {"hex", f->flossColor().name()},
+                                  {"path", QString::fromLatin1(bytes.toBase64())},
+                                  {"fill", sym.filled()},
+                                  {"line_width", sym.lineWidth()},
                                   {"symbol", f->stitchSymbol()},
                                   {"strands", f->stitchStrands()},
                                   {"back", f->backstitchStrands()}});
@@ -108,6 +120,7 @@ static QJsonObject inspect(Document &doc) {
     auto notes = doc.property("instructions").toString();
     require(!rules.isNull() || !notes.contains("CSW/1"), "Missing strand rules");
     double ct = doc.property("horizontalClothCount").toDouble();
+    require(ct == doc.property("verticalClothCount").toDouble(), "Unsupported unequal cloth counts");
     if (doc.property("clothCountUnits").toInt() == Configuration::EnumEditor_ClothCountUnits::Centimeters)
         ct *= 2.54;
     return {{"width", grid.width()},

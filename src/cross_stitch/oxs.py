@@ -2,6 +2,7 @@
 
 from collections import Counter
 from xml.etree import ElementTree as ET
+
 from .grid import validate
 
 THREE = {7: (6, 1), 11: (9, 2), 13: (9, 4), 14: (6, 8)}

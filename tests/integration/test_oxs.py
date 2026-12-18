@@ -1,6 +1,8 @@
 import json
 from xml.etree import ElementTree as ET
+
 from PIL import Image
+
 from tests.integration.test_cli import Workspace
 
 

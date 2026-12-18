@@ -12,9 +12,9 @@ from xml.etree import ElementTree as ET
 
 from PIL import Image
 
-from . import colors, oxs
-from .oxs import validate_pattern
+from . import colors, oxs, thread
 from .grid import pattern
+from .oxs import validate_pattern
 
 BUILD = Path(
     os.environ.get("CSW_BUILD", Path(__file__).resolve().parents[2] / "build")
@@ -85,7 +85,7 @@ def create(a):
 
 
 def export(a, d):
-    if not a.oxs:
+    if not (a.oxs or a.floss or a.preview or a.pdf):
         raise ValueError("Choose an export format")
     if a.out.exists() and (not a.out.is_dir() or any(a.out.iterdir())):
         raise ValueError("Use a new or empty output directory")
@@ -96,6 +96,18 @@ def export(a, d):
             path = directory / (a.kxs.stem + ".oxs")
             oxs.write(d, path)
             oxs.compare(d, path)
+        material = thread.material(d)
+        stem = a.kxs.stem
+        if a.floss:
+            thread.lists(material, directory, stem)
+        if a.pdf or a.preview:
+            image = thread.preview(d, material)
+            if a.preview:
+                image.save(directory / (stem + ".png"))
+            if a.pdf:
+                from .printing import charts
+
+                charts(a, d, material, image, directory)
         directory.replace(a.out)
 
 
@@ -129,6 +141,13 @@ def main():
     save = verbs.add_parser("export")
     save.add_argument("kxs", type=Path)
     save.add_argument("--oxs", action="store_true")
+    save.add_argument("--floss", action="store_true")
+    save.add_argument("--preview", action="store_true")
+    save.add_argument("--pdf", choices=["both", "bw", "color"])
+    save.add_argument("--paper", choices=["A4"], default="A4")
+    save.add_argument("--lang", choices=["en", "zh-CN"], default="en")
+    save.add_argument("--tiles", default="auto")
+    save.add_argument("--overlap", type=int, default=3)
     save.add_argument("--out", type=Path, required=True)
     a = parser.parse_args()
     try:
